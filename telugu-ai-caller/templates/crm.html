@@ -3303,7 +3303,7 @@ input[type="checkbox"] {
 
 </style>
   <link rel="stylesheet" href="/static/css/calling-station.css?v=1.6">
-  <link rel="stylesheet" href="/static/css/geniusbot-dashboard.css?v=1.0">
+  <link rel="stylesheet" href="/static/css/geniusbot-dashboard.css?v=1.1">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Telugu:wght@400;600;700&family=Noto+Sans+Tamil:wght@400;600;700&family=Noto+Sans+Kannada:wght@400;600;700&family=Noto+Sans+Malayalam:wght@400;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -3498,7 +3498,7 @@ input[type="checkbox"] {
             <!-- Outpero Talk-Time Wallet Pill -->
             <div class="crm-usage-pill" onclick="window.switchCrmView('billing')" title="Click to view Talk-Time credit or recharge">
               <span class="crm-wallet-icon">👛</span>
-              <span class="crm-wallet-minutes" id="crmTopbarMinutes">₹{{ profile.balance|default('1492.60') }} (~{{ (profile.balance|default(1492.60) / 1.66)|int }}m)</span>
+              <span class="crm-wallet-minutes" id="crmTopbarMinutes">₹{{ "%.2f"|format(profile.balance or 0) }} (~{{ ((profile.balance or 0) / (profile.rate_per_min or 5))|int }}m)</span>
               <button class="crm-wallet-add-btn" onclick="event.stopPropagation(); window.switchCrmView('billing');" title="Recharge Talk-Time">+</button>
             </div>
 
@@ -3558,6 +3558,25 @@ input[type="checkbox"] {
             </div>
           </div>
         </header>
+
+        <!-- GeniusBot account banners (29 Nov): verify email, trial until approval -->
+        {% if current_user and not current_user.email_verified %}
+        <div class="gb-account-banner gb-banner-warn" id="gbVerifyBanner">
+          <span>📧 Please verify your email: we sent a link to <strong>{{ current_user.email }}</strong>.</span>
+          <button type="button" onclick="gbResendVerification(this)">Resend email</button>
+        </div>
+        {% endif %}
+        {% if current_user and current_user.account_status in ("trial", "pending") %}
+        <div class="gb-account-banner gb-banner-info">
+          <span>🧪 <strong>Trial account:</strong> set up and test your AI employee in the browser. Real phone calls start after
+            your business is approved{% if current_user.account_status == "pending" %} (approval requested: we'll email you){% endif %}.</span>
+        </div>
+        {% elif current_user and current_user.account_status in ("rejected", "suspended") %}
+        <div class="gb-account-banner gb-banner-error">
+          <span>⛔ Calling is {{ "suspended" if current_user.account_status == "suspended" else "not approved" }} for this account.
+            Please contact <a href="mailto:support@spassociates.com">support@spassociates.com</a>.</span>
+        </div>
+        {% endif %}
 
         <!-- PAGE SUB-HEADER -->
         <div class="crm-page-subhead">
@@ -3845,7 +3864,8 @@ input[type="checkbox"] {
           </div>
 
           <!-- Outpero Optional Dismissible Setup Reminder Card -->
-          <div class="crm-setup-reminder-card" id="crmSetupReminderCard">
+          {# shown only while the account still lacks these details (a sign-up already gave them) #}
+          <div class="crm-setup-reminder-card" id="crmSetupReminderCard" {% if current_user and current_user.full_name and profile.contact_phone and profile.business_type %}style="display:none"{% endif %}>
             <div class="crm-setup-reminder-header">
               <div>
                 <span class="crm-setup-badge">⚡ Quick Setup · Optional</span>
@@ -3861,7 +3881,7 @@ input[type="checkbox"] {
               </div>
               <div class="crm-setup-field">
                 <label for="setupReminderBiz">Business Name</label>
-                <input type="text" id="setupReminderBiz" placeholder="Sunrise Clinic" value="{{ profile.company_name if profile and profile.company_name else '' }}" />
+                <input type="text" id="setupReminderBiz" placeholder="Your business name" value="{{ profile.company_name if profile and profile.company_name else '' }}" />
               </div>
               <div class="crm-setup-field">
                 <label for="setupReminderPhone">Your Mobile Number</label>
@@ -3887,16 +3907,16 @@ input[type="checkbox"] {
                 <span class="kpi-label">Total AI Calls</span>
                 <div class="kpi-icon-wrap" style="background: #eff6ff; color: #1d4ed8;">📞</div>
               </div>
-              <div class="kpi-value">{{ calls|length }}</div>
-              <div class="kpi-sub"><span style="color: #059669; font-weight: 700;">+14 today</span> · Trilingual</div>
+              <div class="kpi-value">{{ stats.total if stats else calls|length }}</div>
+              <div class="kpi-sub"><span style="color: #059669; font-weight: 700;">{{ stats.today if stats else 0 }} today</span> · all time</div>
             </div>
             <div class="crm-kpi-card-luxury">
               <div class="kpi-meta">
                 <span class="kpi-label">Connected Rate</span>
                 <div class="kpi-icon-wrap" style="background: #ecfdf5; color: #059669;">⚡</div>
               </div>
-              <div class="kpi-value">78.4%</div>
-              <div class="kpi-sub"><span style="color: #059669; font-weight: 700;">+3.2%</span> vs last week</div>
+              <div class="kpi-value">{{ stats.connect_rate if stats else "—" }}</div>
+              <div class="kpi-sub"><span style="color: #64748b;">of {{ stats.total if stats else 0 }} calls answered</span></div>
             </div>
             <div class="crm-kpi-card-luxury">
               <div class="kpi-meta">
@@ -3943,7 +3963,7 @@ input[type="checkbox"] {
                 <span class="kpi-label">Talk-Time Minutes</span>
                 <div class="kpi-icon-wrap" style="background: #fffbeb; color: #d97706;">👛</div>
               </div>
-              <div class="kpi-value">~{{ (profile.balance|default(1492.60) / 1.66)|int }}m</div>
+              <div class="kpi-value">~{{ ((profile.balance or 0) / (profile.rate_per_min or 5))|int }}m</div>
               <div class="kpi-sub">
                 <a href="javascript:void(0)" onclick="window.switchCrmView('billing')" style="color: #1d4ed8; font-weight: 700; text-decoration: none;">Recharge Credits &rarr;</a>
               </div>
@@ -6176,7 +6196,7 @@ input[type="checkbox"] {
   <script src="/api/voice/config.js"></script>
   <script src="/static/js/call_client.js"></script>
   <script src="/static/js/pipecat_call_client.js?v=2.0"></script>
-  <script src="/static/js/app.js?v=5.8.0"></script>
+  <script src="/static/js/app.js?v=5.9.0"></script>
   <script>
     // Initialize lead selection safely once DOMContentLoaded has finished
     document.addEventListener("DOMContentLoaded", function() {

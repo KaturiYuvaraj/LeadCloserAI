@@ -50,8 +50,8 @@ def test_sign_up_is_closed_by_default(anon):
 
 def test_self_signup_is_never_approved_for_calling():
     import inspect
-    from routers import auth
-    assert "calling_approved=False" in inspect.getsource(auth.api_register)
+    from routers import signup  # sign-up moved to routers/signup.py (29 Nov)
+    assert "calling_approved=False" in inspect.getsource(signup.api_register)
 
 
 def test_homepage_demo_voices_only_its_samples(anon, monkeypatch):

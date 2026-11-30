@@ -1,0 +1,69 @@
+{% extends "auth_base.html" %}
+{% from "_auth_macros.html" import field, submit, ICONS with context %}
+{% block title %}Your business — GeniusBot{% endblock %}
+{% block body_class %}scrollable{% endblock %}
+{% block features %}{% endblock %}
+{% block main_class %}wide{% endblock %}
+{% block card_class %}compact{% endblock %}
+
+{% block card %}
+        <h1>Tell us about your <span class="accent">Business</span></h1>
+        <p class="subtitle">One last step. This helps your AI employee introduce your business correctly.</p>
+        <div id="errBox" class="error-box" role="alert"></div>
+
+        <form id="setupForm" novalidate>
+          <div class="field-row">
+            {{ field("business_name", "Business name", "building", placeholder="e.g. Sai Real Estate", autocomplete="organization", extra='value="' ~ (account_name|e) ~ '"') }}
+            <div class="field">
+              <label for="business_type">{{ ICONS["tag"]|safe }} <span>Type of business</span></label>
+              <div class="input-wrap">
+                {{ ICONS["tag"]|safe }}
+                <select id="business_type" name="business_type" required>
+                  <option value="" disabled selected>Choose one</option>
+                  {% for t in business_types %}<option value="{{ t }}">{{ t }}</option>{% endfor %}
+                </select>
+              </div>
+            </div>
+          </div>
+          <div id="otherTypeWrap" style="display:none">
+            {{ field("business_type_other", "Your type of business", "tag", placeholder="e.g. Interior design", required=False) }}
+          </div>
+          <div class="field-row">
+            {{ field("full_name", "Your name", "user", placeholder="Full name", autocomplete="name", extra='value="' ~ (full_name|e) ~ '"') }}
+            {{ field("phone", "Mobile number", "phone", type="tel", placeholder="10-digit mobile", autocomplete="tel", extra='inputmode="numeric" maxlength="14" value="' ~ (phone|e) ~ '"') }}
+          </div>
+          {{ field("city", "City", "pin", placeholder="e.g. Hyderabad", autocomplete="address-level2", required=False, extra='value="' ~ (city|e) ~ '"') }}
+          {{ submit("setupBtn", "Continue to Dashboard") }}
+        </form>
+{% endblock %}
+
+{% block scripts %}
+  <script>
+    const kind = document.getElementById("business_type");
+    const otherWrap = document.getElementById("otherTypeWrap");
+    kind.addEventListener("change", () => { otherWrap.style.display = kind.value === "Other" ? "block" : "none"; });
+    const val = (id) => document.getElementById(id).value.trim();
+    const errBox = document.getElementById("errBox");
+    const btn = document.getElementById("setupBtn");
+    const fail = (m, id) => { errBox.textContent = m; errBox.style.display = "block"; if (id) document.getElementById(id).focus(); };
+    document.getElementById("setupForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      errBox.style.display = "none";
+      if (val("business_name").length < 2) return fail("Please enter your business name.", "business_name");
+      if (!kind.value) return fail("Please choose what type of business you run.", "business_type");
+      if (kind.value === "Other" && val("business_type_other").length < 2) return fail("Please tell us your type of business.", "business_type_other");
+      const digits = val("phone").replace(/\D/g, "").replace(/^91(?=\d{10}$)/, "").replace(/^0(?=\d{10}$)/, "");
+      if (!/^[6-9]\d{9}$/.test(digits)) return fail("Please enter a valid 10-digit Indian mobile number.", "phone");
+      btn.disabled = true;
+      try {
+        const r = await fetch("/api/account/setup", { method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ business_name: val("business_name"), business_type: kind.value,
+                                 business_type_other: val("business_type_other"), full_name: val("full_name"),
+                                 phone: digits, city: val("city") }) });
+        const data = await r.json();
+        if (!r.ok || !data.success) throw new Error(data.detail || "Couldn't save. Please try again.");
+        window.location.href = data.next || "/crm";
+      } catch (err) { fail(err.message); } finally { btn.disabled = false; }
+    });
+  </script>
+{% endblock %}

@@ -49,7 +49,11 @@ async def serve_login_page(request: Request):
     if user:
         from fastapi.responses import RedirectResponse
         return RedirectResponse(url="/crm", status_code=302)
-    return templates.TemplateResponse(request, "login.html", {"current_user": user})
+    from routers.signup import google_client_id
+    notice = {"reset": "Your password has been changed. Please sign in with the new password."}.get(
+        request.query_params.get("done", ""))
+    return templates.TemplateResponse(request, "login.html", {"current_user": user, "google_client_id": google_client_id(),
+                                                              "notice": notice})
 
 
 @router.post("/api/auth/login")
@@ -115,6 +119,7 @@ async def api_login(payload: Dict[str, Any], request: Request, response: Respons
             max_age=TOKEN_TTL_SECONDS,
             samesite="lax",
             path="/",
+            secure=os.getenv("APP_ENV", "").lower() in {"production", "prod"},
         )
         response.set_cookie(
             key="lc_access_token",
@@ -123,6 +128,7 @@ async def api_login(payload: Dict[str, Any], request: Request, response: Respons
             max_age=TOKEN_TTL_SECONDS,
             samesite="lax",
             path="/",
+            secure=os.getenv("APP_ENV", "").lower() in {"production", "prod"},
         )
 
         must_change_password = bool(user.password_hash == "pbkdf2:sha256:default_hash_for_admin")
@@ -146,96 +152,7 @@ async def api_login(payload: Dict[str, Any], request: Request, response: Respons
         session.close()
 
 
-@router.post("/api/auth/register")
-async def api_register(payload: Dict[str, Any], request: Request, response: Response):
-    """
-    Self-service account registration:
-    Creates an Account and the initial Owner User with validated credentials.
-    """
-    # 20 Nov: anyone on the public site could create an account that was already approved to place calls
-    if os.getenv("SIGNUP_ENABLED", "false").strip().lower() != "true":
-        raise HTTPException(status_code=403, detail="Sign-up is closed. Please contact S P Associates for an account.")
-    company_name = (payload.get("company_name") or payload.get("account_name") or "").strip()
-    email = (payload.get("email") or "").strip().lower()
-    password = payload.get("password") or ""
-
-    if not company_name or len(company_name) < 2:
-        raise HTTPException(status_code=400, detail="Company or organization name is required (min 2 characters).")
-    if not email or "@" not in email or "." not in email:
-        raise HTTPException(status_code=400, detail="Valid email address is required.")
-
-    pw_err = validate_password_strength(password)
-    if pw_err:
-        raise HTTPException(status_code=400, detail=pw_err)
-
-    session = SessionLocal()
-    try:
-        existing = session.query(User).filter(User.email.ilike(email)).first()
-        if existing:
-            raise HTTPException(status_code=409, detail="An account with this email address already exists.")
-
-        account = Account(name=company_name, calling_approved=False)  # an admin approves calling
-        session.add(account)
-        session.flush()
-
-        user = User(
-            account_id=account.id,
-            email=email,
-            password_hash=hash_password(password),
-            role="owner",
-        )
-        session.add(user)
-        session.flush()
-
-        token = create_access_token(
-            user_id=user.id,
-            account_id=account.id,
-            email=user.email,
-            role=user.role,
-        )
-
-        client_ip = request.client.host if request.client else "unknown"
-        session.add(AuditLog(
-            account_id=account.id,
-            user_id=user.id,
-            action="account_registered",
-            target=f"account:{account.id}",
-            details={"email": email, "company": company_name, "ip": client_ip},
-        ))
-        session.commit()
-
-        response.set_cookie(
-            key=COOKIE_NAME,
-            value=token,
-            httponly=True,
-            max_age=TOKEN_TTL_SECONDS,
-            samesite="lax",
-            path="/",
-        )
-        response.set_cookie(
-            key="lc_access_token",
-            value=token,
-            httponly=True,
-            max_age=TOKEN_TTL_SECONDS,
-            samesite="lax",
-            path="/",
-        )
-
-        return {
-            "success": True,
-            "access_token": token,
-            "token_type": "bearer",
-            "expires_in": TOKEN_TTL_SECONDS,
-            "user": {
-                "id": user.id,
-                "account_id": account.id,
-                "account_name": account.name,
-                "email": user.email,
-                "role": user.role,
-            },
-        }
-    finally:
-        session.close()
+# POST /api/auth/register moved to routers/signup.py (29 Nov: sign-up page, email verification)
 
 
 @router.post("/api/auth/logout")

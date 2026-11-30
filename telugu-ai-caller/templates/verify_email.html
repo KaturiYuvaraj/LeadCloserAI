@@ -1,0 +1,18 @@
+{% extends "auth_base.html" %}
+{% from "_auth_macros.html" import ICONS with context %}
+{% block title %}Email verification — GeniusBot{% endblock %}
+
+{% block card %}
+        {% if ok %}
+        <svg class="big-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="m8 12.5 2.8 2.8L16.5 9"/></svg>
+        <h1>Email <span class="accent">Verified</span></h1>
+        <p class="subtitle">Thank you! Your email is confirmed. You can continue setting up your AI employee.</p>
+        <a class="btn-submit" href="/crm" style="text-decoration:none">{{ ICONS["enter"]|safe }} <span class="btn-text">Go to My Dashboard</span> {{ ICONS["arrow"]|safe }}</a>
+        {% else %}
+        <h1>Link <span class="accent">Expired</span></h1>
+        <div class="error-box" style="display:block">This verification link is invalid or has expired (links work for 48 hours).
+          Sign in and use "Resend email" on your dashboard to get a new one.</div>
+        <a class="btn-submit" href="/login?next=/crm" style="text-decoration:none">{{ ICONS["enter"]|safe }} <span class="btn-text">Sign In</span> {{ ICONS["arrow"]|safe }}</a>
+        {% endif %}
+        <div class="links"><a class="back" href="/">{{ ICONS["back"]|safe }} Back to Homepage</a><span></span></div>
+{% endblock %}

@@ -18,4 +18,10 @@ class Account(Base):
     recent_call_hours: Any = Column(Integer, nullable=False, default=24)
     calling_approved: Any = Column(Boolean, nullable=False, default=False)
     rate_per_min: Any = Column(Numeric(10, 2), nullable=False, default=5.00)
+    # GeniusBot platform (29 Nov): what the business is, and where it is in sign-up -> approval
+    business_type: Any = Column(String(64), nullable=True)
+    contact_phone: Any = Column(String(32), nullable=True)
+    city: Any = Column(String(128), nullable=True)
+    status: Any = Column(String(16), nullable=False, default="trial")  # trial | pending | approved | rejected | suspended
+    balance_inr: Any = Column(Numeric(12, 2), nullable=False, default=0)  # prepaid GeniusBot balance (Razorpay top-ups)
     created_at: Any = Column(DateTime(timezone=True), nullable=False, server_default=func.now())

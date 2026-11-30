@@ -226,6 +226,34 @@ def init_db():
     except Exception as exc:
         logger.warning(f"Schema migration check note: {exc}")
 
+    # 29 Nov (sign-up, email verification, Google sign-in): add the new columns to an existing database
+    try:
+        from sqlalchemy import inspect
+        new_columns = {
+            "accounts": [("business_type", "VARCHAR(64)"), ("contact_phone", "VARCHAR(32)"), ("city", "VARCHAR(128)"),
+                         ("status", "VARCHAR(16) NOT NULL DEFAULT 'trial'"),
+                         ("balance_inr", "NUMERIC(12, 2) NOT NULL DEFAULT 0")],
+            "users": [("full_name", "VARCHAR(255)"), ("phone", "VARCHAR(32)"),
+                      ("email_verified", "BOOLEAN NOT NULL DEFAULT 0"), ("google_sub", "VARCHAR(64)")],
+        }
+        inspector = inspect(engine)
+        with engine.begin() as conn:
+            for tbl, cols in new_columns.items():
+                have = {c["name"] for c in inspector.get_columns(tbl)}
+                for name, ddl in cols:
+                    if name in have:
+                        continue
+                    logger.info(f"Adding column {tbl}.{name}")
+                    conn.execute(text(f"ALTER TABLE {tbl} ADD COLUMN {name} {ddl}"))
+                    # accounts and users from before sign-up existed were set up by hand: trusted
+                    if (tbl, name) == ("users", "email_verified"):
+                        conn.execute(text("UPDATE users SET email_verified = 1"))
+                    if (tbl, name) == ("accounts", "status"):
+                        conn.execute(text("UPDATE accounts SET status = CASE WHEN calling_approved THEN 'approved' "
+                                          "ELSE 'trial' END"))
+    except Exception as exc:
+        logger.warning(f"Sign-up column migration note: {exc}")
+
     session = SessionLocal()
     try:
         # Seed default account if not present
@@ -236,7 +264,8 @@ def init_db():
                 name="S P Associates Software Company",
                 default_language="te-IN",
                 calling_approved=True,
-                rate_per_min=5.00
+                rate_per_min=5.00,
+                status="approved",  # the platform owner
             )
             session.add(account)
             session.commit()
@@ -249,7 +278,8 @@ def init_db():
                 account_id=account.id,
                 email="admin@geniusbot.co.in",
                 password_hash="pbkdf2:sha256:default_hash_for_admin",
-                role="owner"
+                role="owner",
+                email_verified=True,
             )
             session.add(user)
             session.commit()
@@ -1381,6 +1411,13 @@ def get_company_profile(account_id: int = 1) -> Dict[str, Any]:
         return {
             "id": account.id,
             "agency_name": account.name,
+            "company_name": account.name,
+            # real figures for the dashboard (29 Nov: it showed a made-up Rs 1,492.60 to every company)
+            "balance": float(getattr(account, "balance_inr", 0) or 0),
+            "rate_per_min": float(account.rate_per_min or 5),
+            "business_type": getattr(account, "business_type", None),
+            "contact_phone": getattr(account, "contact_phone", None),
+            "status": getattr(account, "status", None),
             "tagline": "ఆధునిక వెబ్, మొబైల్ & AI ఆటోమేషన్ సాఫ్ట్‌వేర్ సేవలు",
             "services_offered": default_services,
             # what the sales agent tells customers; account.rate_per_min is the platform's call billing, not our price

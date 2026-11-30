@@ -1,0 +1,123 @@
+{% extends "auth_base.html" %}
+{% from "_auth_macros.html" import field, submit, google_button, google_script, ICONS with context %}
+{% block title %}Create your account — GeniusBot{% endblock %}
+{% block body_class %}scrollable{% endblock %}
+{% block canvas_height %}900{% endblock %}
+{% block features %}{% endblock %}
+{% block main_class %}wide{% endblock %}
+{% block card_class %}compact{% endblock %}
+
+{% block card %}
+        <h1>Create your <span class="accent">Account</span></h1>
+        <p class="subtitle">Start free: train your AI employee and test it today. Real calls start after a quick business check.</p>
+
+        <div id="signupErrorBox" class="error-box" role="alert"></div>
+        {% if not signup_open %}
+        <div class="notice-box">Sign-up opens soon. Please contact S P Associates for an account.</div>
+        {% endif %}
+
+        <form id="signupForm" novalidate>
+          <div class="field-row">
+            {{ field("business_name", "Business name", "building", placeholder="e.g. Sai Real Estate", autocomplete="organization") }}
+            <div class="field">
+              <label for="business_type">{{ ICONS["tag"]|safe }} <span>Type of business</span></label>
+              <div class="input-wrap">
+                {{ ICONS["tag"]|safe }}
+                <select id="business_type" name="business_type" required>
+                  <option value="" disabled selected>Choose one</option>
+                  {% for t in business_types %}<option value="{{ t }}">{{ t }}</option>{% endfor %}
+                </select>
+              </div>
+            </div>
+          </div>
+          <div id="otherTypeWrap" style="display:none">
+            {{ field("business_type_other", "Your type of business", "tag", placeholder="e.g. Interior design", required=False) }}
+          </div>
+          <div class="field-row">
+            {{ field("full_name", "Your name", "user", placeholder="Full name", autocomplete="name") }}
+            {{ field("phone", "Mobile number", "phone", type="tel", placeholder="10-digit mobile", autocomplete="tel", extra='inputmode="numeric" maxlength="14"') }}
+          </div>
+          {{ field("email", "Work email", "mail", type="email", placeholder="you@company.com", autocomplete="email") }}
+          <div class="field-row">
+            {{ field("password", "Password", "lock", type="password", placeholder="8+ letters & numbers", autocomplete="new-password") }}
+            {{ field("confirm_password", "Confirm password", "lock", type="password", placeholder="Type it again", autocomplete="new-password") }}
+          </div>
+          <label class="check-row">
+            <input type="checkbox" id="accept_terms">
+            <span>I agree to the <a href="/terms" target="_blank">Terms of Service</a>, <a href="/privacy" target="_blank">Privacy Policy</a>
+              and <a href="/refund" target="_blank">Refund Policy</a>, and I will call only people who may be contacted under TRAI rules.</span>
+          </label>
+          {{ submit("signupSubmitBtn", "Create My Account", icon="user") }}
+        </form>
+
+        {{ google_button(google_client_id, label="signup_with") }}
+
+        <div class="links">
+          <a class="back" href="/">{{ ICONS["back"]|safe }} Back to Homepage</a>
+          <a class="crm" href="/login">Have an account? <strong>Sign in</strong></a>
+        </div>
+{% endblock %}
+
+{% block scripts %}
+  {{ google_script(google_client_id) }}
+  <script>
+    const kind = document.getElementById("business_type");
+    const otherWrap = document.getElementById("otherTypeWrap");
+    kind.addEventListener("change", () => { otherWrap.style.display = kind.value === "Other" ? "block" : "none"; });
+
+    const form = document.getElementById("signupForm");
+    const errBox = document.getElementById("signupErrorBox");
+    const btn = document.getElementById("signupSubmitBtn");
+    const btnText = btn.querySelector(".btn-text");
+    const val = (id) => document.getElementById(id).value.trim();
+    function fail(message, focusId) {
+      errBox.textContent = message;
+      errBox.style.display = "block";
+      if (focusId) document.getElementById(focusId).focus();
+      errBox.scrollIntoView({ block: "nearest" });
+    }
+
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      errBox.style.display = "none";
+      // the same checks the server makes, so mistakes show at once
+      if (val("business_name").length < 2) return fail("Please enter your business name.", "business_name");
+      if (!kind.value) return fail("Please choose what type of business you run.", "business_type");
+      if (kind.value === "Other" && val("business_type_other").length < 2) return fail("Please tell us your type of business.", "business_type_other");
+      if (val("full_name").length < 2) return fail("Please enter your name.", "full_name");
+      const digits = val("phone").replace(/\D/g, "").replace(/^91(?=\d{10}$)/, "").replace(/^0(?=\d{10}$)/, "");
+      if (!/^[6-9]\d{9}$/.test(digits)) return fail("Please enter a valid 10-digit Indian mobile number.", "phone");
+      if (!/^[^@\s]+@[^@\s]+\.[A-Za-z]{2,}$/.test(val("email"))) return fail("Please enter a valid email address.", "email");
+      const pw = document.getElementById("password").value;
+      if (pw.length < 8 || !/[A-Za-z]/.test(pw) || !/\d/.test(pw)) return fail("Password: at least 8 characters, with letters and numbers.", "password");
+      if (pw !== document.getElementById("confirm_password").value) return fail("The two passwords don't match.", "confirm_password");
+      if (!document.getElementById("accept_terms").checked) return fail("Please accept the Terms of Service and Privacy Policy.", "accept_terms");
+
+      btn.disabled = true;
+      btnText.textContent = "Creating your account...";
+      try {
+        const resp = await fetch("/api/auth/register", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            business_name: val("business_name"), business_type: kind.value, business_type_other: val("business_type_other"),
+            full_name: val("full_name"), phone: digits, email: val("email"), password: pw,
+            confirm_password: document.getElementById("confirm_password").value, accept_terms: true,
+          }),
+        });
+        const data = await resp.json();
+        if (!resp.ok || !data.success) throw new Error(data.detail || "Sign-up failed. Please try again.");
+        if (data.access_token) {
+          localStorage.setItem("lc_access_token", data.access_token);
+          localStorage.setItem("lc_user", JSON.stringify(data.user || {}));
+        }
+        window.location.href = data.next || "/crm";
+      } catch (err) {
+        fail(err.message);
+      } finally {
+        btn.disabled = false;
+        btnText.textContent = "Create My Account";
+      }
+    });
+  </script>
+{% endblock %}

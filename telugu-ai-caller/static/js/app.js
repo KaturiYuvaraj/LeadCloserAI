@@ -4456,3 +4456,14 @@ Lead updated to DEMO_BOOKED.`);
   };
 
 });
+// 29 Nov: "Resend email" on the verify-email banner
+window.gbResendVerification = async (btn) => {
+  btn.disabled = true;
+  try {
+    const r = await fetch("/api/auth/resend-verification", { method: "POST" });
+    const data = await r.json();
+    btn.textContent = r.ok ? (data.already_verified ? "Already verified" : "Sent ✓") : (data.detail || "Try later");
+  } catch (e) {
+    btn.textContent = "Try later";
+  }
+};

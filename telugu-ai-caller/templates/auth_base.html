@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{% block title %}GeniusBot{% endblock %}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="icon" type="image/png" href="/static/img/favicon.png">
+  <link rel="apple-touch-icon" href="/static/img/apple-touch-icon.png">
+  <link rel="stylesheet" href="/static/css/geniusbot-auth.css?v=2.1">
+  {% block head %}{% endblock %}
+</head>
+<body class="{% block body_class %}{% endblock %}">
+  <svg class="wave" viewBox="0 0 1440 360" preserveAspectRatio="none" aria-hidden="true">
+    <defs>
+      <linearGradient id="waveTeal" x1="0" y1="0" x2="1" y2="0">
+        <stop offset="0" stop-color="#16c9a2" stop-opacity="0.75" />
+        <stop offset="0.55" stop-color="#0b7fc0" stop-opacity="0.35" />
+        <stop offset="1" stop-color="#1d4ed8" stop-opacity="0.15" />
+      </linearGradient>
+      <linearGradient id="waveBlue" x1="0" y1="0" x2="1" y2="0">
+        <stop offset="0" stop-color="#0a3f9c" stop-opacity="0.55" />
+        <stop offset="1" stop-color="#5b8cff" stop-opacity="0.35" />
+      </linearGradient>
+    </defs>
+    <path d="M0,150 C240,40 460,60 700,150 C930,235 1180,250 1440,170 L1440,360 L0,360 Z" fill="url(#waveTeal)" />
+    <path d="M0,230 C280,150 520,170 760,230 C1000,290 1220,280 1440,230 L1440,360 L0,360 Z" fill="url(#waveBlue)" />
+  </svg>
+
+
+  <div class="page" data-h="{% block canvas_height %}860{% endblock %}">
+    <div class="main {% block main_class %}{% endblock %}">
+      <section class="hero">
+        <h2>Smarter Solutions. <br><span class="accent">Powered</span> by AI.</h2>
+        <div class="tags">
+          <span>Automate</span><span class="dot"></span><span>Innovate</span><span class="dot"></span><span>Grow</span>
+        </div>
+        <img class="robot" src="/static/img/geniusbot-robot.png" alt="" aria-hidden="true">
+      </section>
+
+      <main class="card {% block card_class %}{% endblock %}">
+        <div class="brand">
+          <img class="brand-mark" src="/static/img/geniusbot-mark.png" alt="">
+          <div class="brand-name">Genius<span class="bot">Bot</span></div>
+          <div class="brand-tag">AI Powered Auto Calling Solution</div>
+        </div>
+        {% block card %}{% endblock %}
+      </main>
+    </div>
+{% block features %}
+    <div class="features">
+      <div class="feature">
+        <svg viewBox="0 0 24 24"><defs><linearGradient id="fg1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#bfe8ff"/></linearGradient></defs><path d="M13.5 2 4 13.5h6.5L9 22l10-12.5h-6.6L13.5 2Z" fill="url(#fg1)"/></svg>
+        <span>Powerful <br>AI Engine</span>
+      </div>
+      <div class="feature">
+        <svg viewBox="0 0 24 24"><defs><linearGradient id="fg2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7cf7d4"/><stop offset="1" stop-color="#22b8e6"/></linearGradient></defs><rect x="3" y="13" width="4" height="8" rx="1" fill="url(#fg2)"/><rect x="10" y="9" width="4" height="12" rx="1" fill="url(#fg2)"/><rect x="17" y="5" width="4" height="16" rx="1" fill="url(#fg2)"/><path d="M3 10 9 5l4 3 7-6" stroke="#7cf7d4" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <span>Real-Time <br>Analytics</span>
+      </div>
+      <div class="feature">
+        <svg viewBox="0 0 24 24"><defs><linearGradient id="fg3" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7cf7d4"/><stop offset="1" stop-color="#1fb6e0"/></linearGradient></defs><path d="M12 2 4 5v6c0 5 3.4 9.4 8 11 4.6-1.6 8-6 8-11V5l-8-3Z" fill="url(#fg3)"/><path d="m8.5 12 2.5 2.5 4.5-5" stroke="#0b2a66" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <span>Secure &amp; <br>Reliable</span>
+      </div>
+      <div class="feature">
+        <svg viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 14v-2a8 8 0 0 1 16 0v2"/><rect x="3" y="13" width="4" height="6" rx="1.5" fill="#ffffff"/><rect x="17" y="13" width="4" height="6" rx="1.5" fill="#ffffff"/><path d="M19 19c0 1.7-2 3-5 3h-1"/></svg>
+        <span>Dedicated <br>Support</span>
+      </div>
+    </div>
+{% endblock %}
+  </div>
+
+  <script>
+    // desktop: lay the whole design out once and scale it to fit the window (same look at every size and zoom)
+    (function () {
+      var page = document.querySelector(".page");
+      var H = parseInt(page.getAttribute("data-h"), 10) || 860;
+      function fit() {
+        // phones and tablets use their own flowing layout: no fixed desktop height there
+        if (window.innerWidth <= 960) { page.style.removeProperty("--s"); page.style.removeProperty("height"); return; }
+        page.style.height = H + "px";
+        var s = Math.min(window.innerWidth / 1160, window.innerHeight / H);
+        page.style.setProperty("--s", Math.min(s, 1.4).toFixed(4));
+      }
+      fit();
+      window.addEventListener("resize", fit);
+    })();
+    // keep the ?next= page through sign-in, sign-up and Google, but only for pages on this site
+    function gbSafeNext(fallback) {
+      var next = new URLSearchParams(window.location.search).get("next") || fallback || "/crm";
+      return next.charAt(0) === "/" && next.charAt(1) !== "/" && next.charAt(1) !== "\\" ? next : (fallback || "/crm");
+    }
+  </script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

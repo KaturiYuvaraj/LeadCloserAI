@@ -69,7 +69,9 @@ def verify_password(plain_password: str, stored_hash: str) -> bool:
             return hmac.compare_digest(dk.hex(), hex_digest)
         except Exception:
             return False
-    return hmac.compare_digest(plain_password, stored_hash)
+    # 29 Nov: anything else (a Google-only account, or a value that isn't a hash) can't be signed in with a
+    # password. It used to compare the typed text with the stored value as plain text.
+    return False
 
 
 def create_access_token(
@@ -145,6 +147,10 @@ def _load_user_from_payload(payload: Dict[str, Any]) -> Optional[Dict[str, Any]]
             "role": user.role,
             "calling_approved": bool(account.calling_approved) if account else True,
             "must_change_password": bool(user.password_hash == "pbkdf2:sha256:default_hash_for_admin"),
+            "full_name": getattr(user, "full_name", None),
+            "email_verified": bool(getattr(user, "email_verified", True)),
+            "account_status": getattr(account, "status", None) or "approved",
+            "business_type": getattr(account, "business_type", None),
         }
     finally:
         session.close()

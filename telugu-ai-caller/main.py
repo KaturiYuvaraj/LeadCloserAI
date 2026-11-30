@@ -51,6 +51,7 @@ from routers import (
     developer,
     telephony,
     knowledge,
+    signup,
 )
 
 
@@ -111,6 +112,7 @@ app.mount("/static", StaticFiles(directory=str(BASE_DIR / "static")), name="stat
 
 # Include modular routers
 app.include_router(auth.router)
+app.include_router(signup.router)
 app.include_router(pages.router)
 app.include_router(leads.router)
 app.include_router(employees.router)

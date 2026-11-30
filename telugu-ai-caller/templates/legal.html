@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  {% set titles = {"terms": "Terms of Service", "privacy": "Privacy Policy", "refund": "Refund & Cancellation Policy"} %}
+  <title>{{ titles[doc] }} — GeniusBot</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
+  <link rel="icon" type="image/png" href="/static/img/favicon.png">
+  <style>
+    :root { --navy: #0b1f4d; --blue: #1d4ed8; --teal: #2ee6b0; --text: #1e293b; --soft: #475569; --bg: #f6f8fc; }
+    * { box-sizing: border-box; }
+    html { -webkit-text-size-adjust: 100%; }
+    body { margin: 0; font-family: 'Inter', sans-serif; background: var(--bg); color: var(--text); line-height: 1.65; }
+    header { background: linear-gradient(160deg, #013a86 0%, #01122f 60%, #021c4a 100%); padding: 18px 16px 70px; }
+    .bar { max-width: 900px; margin: 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .brand { display: flex; align-items: center; gap: 8px; text-decoration: none; color: #fff; font-family: 'Plus Jakarta Sans', sans-serif; font-weight: 800; font-size: 1.35rem; }
+    .brand img { width: 42px; height: 36px; object-fit: contain; }
+    .brand .bot { color: #fbbf24; }
+    .bar nav a { color: #dbe7ff; text-decoration: none; font-weight: 600; margin-left: 16px; font-size: 0.95rem; }
+    .bar nav a.on, .bar nav a:hover { color: var(--teal); }
+    main { max-width: 900px; margin: -48px auto 40px; background: #fff; border-radius: 20px; padding: 36px 40px; box-shadow: 0 20px 50px rgba(2, 8, 30, 0.12); }
+    h1 { font-family: 'Plus Jakarta Sans', sans-serif; color: var(--navy); margin: 0 0 4px; font-size: 2rem; }
+    .updated { color: var(--soft); font-size: 0.9rem; margin-bottom: 24px; }
+    h2 { font-family: 'Plus Jakarta Sans', sans-serif; color: var(--navy); font-size: 1.15rem; margin: 26px 0 6px; }
+    p, li { color: var(--text); font-size: 0.97rem; }
+    ul { padding-left: 22px; }
+    a { color: var(--blue); }
+    footer { text-align: center; color: var(--soft); font-size: 0.85rem; padding: 0 16px 30px; }
+    @media (max-width: 640px) {
+      main { margin: -48px 12px 30px; padding: 24px 18px; border-radius: 16px; }
+      h1 { font-size: 1.55rem; }
+      .bar nav a { margin-left: 10px; font-size: 0.85rem; }
+      .bar { flex-wrap: wrap; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="bar">
+      <a class="brand" href="/"><img src="/static/img/geniusbot-mark.png" alt=""> Genius<span class="bot">Bot</span></a>
+      <nav>
+        <a href="/terms" class="{{ 'on' if doc == 'terms' }}">Terms</a>
+        <a href="/privacy" class="{{ 'on' if doc == 'privacy' }}">Privacy</a>
+        <a href="/refund" class="{{ 'on' if doc == 'refund' }}">Refunds</a>
+      </nav>
+    </div>
+  </header>
+  <main>
+    <h1>{{ titles[doc] }}</h1>
+    <div class="updated">Last updated: 29 November 2026</div>
+
+    {% if doc == "terms" %}
+    <p>These Terms govern your use of GeniusBot (geniusbot.co.in), an AI-powered automatic calling and CRM platform
+      operated by <strong>S P Associates Software Company</strong>, Hyderabad, Telangana, India ("we", "us"). By creating an
+      account or using GeniusBot you agree to these Terms on behalf of your business.</p>
+
+    <h2>1. Your account</h2>
+    <ul>
+      <li>You must be at least 18 and authorised to act for the business you register.</li>
+      <li>Give true business details. We may ask for KYC documents (for example GST, PAN or a business registration)
+        before your account can place real phone calls.</li>
+      <li>Keep your password safe. You are responsible for everything done through your account and your API keys.</li>
+    </ul>
+
+    <h2>2. Approval before calling</h2>
+    <p>New accounts can set up and test AI employees in the browser straight away. Real phone calls start only after we
+      approve your business. We may refuse, pause or withdraw approval if your use breaks these Terms or the law.</p>
+
+    <h2>3. Calling rules you must follow</h2>
+    <ul>
+      <li>Call only people who gave you their number and may lawfully be contacted, and follow the TRAI
+        Telecom Commercial Communications Customer Preference Regulations (TCCCPR) and every other law that applies.</li>
+      <li>Do not call numbers registered on the National Do Not Call (DND) registry for promotional calls unless the
+        law allows it, and respect every "don't call me again" request at once.</li>
+      <li>Call only between 9 AM and 9 PM, or the narrower hours set in your account.</li>
+      <li>Never use GeniusBot for fraud, harassment, impersonation, threats, debt-collection abuse, political
+        robocalls, adult content, or anything illegal or misleading.</li>
+      <li>Tell people the call may be recorded, where the law requires it.</li>
+    </ul>
+    <p>You are responsible for the content your AI employees speak and for the lists you upload. We may suspend an
+      account immediately when we receive complaints or see misuse.</p>
+
+    <h2>4. Payments</h2>
+    <ul>
+      <li>GeniusBot is prepaid. Calls, phone numbers and plans are charged from your balance at the prices shown in
+        your dashboard; calling stops when the balance runs out.</li>
+      <li>Payments are processed by Razorpay. Prices are in Indian Rupees and exclude GST unless stated.</li>
+      <li>We may change prices with notice in the dashboard; changes apply to usage after the notice.</li>
+    </ul>
+
+    <h2>5. Phone numbers and service</h2>
+    <p>Phone numbers are provided through our telephony partners and remain theirs; you may use an assigned number
+      while your account is active and paid. Calls depend on telecom networks and AI providers outside our control, so
+      we can't promise that every call connects or that the service never stops.</p>
+
+    <h2>6. Your data</h2>
+    <p>Your leads, recordings and transcripts belong to you. We process them only to provide the service, as described in
+      our <a href="/privacy">Privacy Policy</a>.</p>
+
+    <h2>7. Suspension and closing</h2>
+    <p>You can close your account at any time. We may suspend or close accounts that break these Terms, fail KYC, or
+      put our numbers and partners at risk. Refunds follow our <a href="/refund">Refund Policy</a>.</p>
+
+    <h2>8. Liability</h2>
+    <p>GeniusBot is provided "as is". To the extent the law allows, our total liability for any claim is limited to the
+      amount you paid us in the three months before the claim, and we are not liable for lost profits or indirect losses.
+      You agree to compensate us for claims caused by your calls or content.</p>
+
+    <h2>9. Law</h2>
+    <p>These Terms are governed by the laws of India. Courts in Hyderabad, Telangana have exclusive jurisdiction.</p>
+
+    {% elif doc == "privacy" %}
+    <p>This policy explains how <strong>S P Associates Software Company</strong> ("we") handles personal data in GeniusBot,
+      in line with India's Digital Personal Data Protection Act, 2023.</p>
+
+    <h2>1. What we collect</h2>
+    <ul>
+      <li><strong>Your account:</strong> business name and type, your name, email, mobile number, city, and KYC details
+        when asked; sign-in records (time, IP address).</li>
+      <li><strong>Your customers' data that you upload:</strong> names, phone numbers and notes in your leads, and the
+        call recordings, transcripts and summaries GeniusBot creates. For this data, your business is the data
+        fiduciary and we process it on your behalf.</li>
+      <li><strong>Payments:</strong> handled by Razorpay; we receive the payment status and reference, never your full
+        card or bank details.</li>
+    </ul>
+
+    <h2>2. How we use it</h2>
+    <p>To run your account and calls, show your dashboard and reports, send account emails (verification, password reset,
+      billing), prevent misuse, and meet legal duties. We don't sell personal data and don't use your customers' data for
+      our own marketing.</p>
+
+    <h2>3. Service providers</h2>
+    <p>We share only what is needed with: Sarvam AI (speech and AI calling), our telephony partners (calls and numbers),
+      Razorpay (payments), Google (only if you choose "Sign in with Google"), our email provider, and our hosting
+      provider in India.</p>
+
+    <h2>4. Storage and security</h2>
+    <p>Data is stored on servers in India, behind encrypted (HTTPS) connections, with passwords stored as one-way hashes
+      and each business's data kept separate. Recordings and transcripts are kept while your account is active, or until
+      you delete them; we delete account data within 90 days of closure unless the law requires us to keep it.</p>
+
+    <h2>5. Your choices</h2>
+    <p>You can see, correct, download or delete your data from the dashboard or by writing to us. People your business
+      called should contact your business first; we will help you respond.</p>
+
+    <h2>6. Contact</h2>
+    <p>Grievance Officer, S P Associates Software Company, Hyderabad, Telangana —
+      <a href="mailto:support@spassociates.com">support@spassociates.com</a>. We reply within 30 days.</p>
+
+    {% else %}
+    <p>This policy covers payments made to <strong>S P Associates Software Company</strong> for GeniusBot.</p>
+
+    <h2>1. Prepaid balance</h2>
+    <ul>
+      <li>Top-ups are added to your GeniusBot balance and used for calls and phone numbers.</li>
+      <li>Unused balance can be refunded when you close your account, after deducting charges already incurred and
+        payment-gateway fees, if you request it within 6 months of the top-up.</li>
+      <li>Balance added as promotional or free credit is not refundable.</li>
+    </ul>
+
+    <h2>2. Calls and numbers</h2>
+    <ul>
+      <li>Charges for calls already placed are not refundable.</li>
+      <li>Phone-number rent is charged per 30-day period and is not refundable for a period that has started.</li>
+    </ul>
+
+    <h2>3. Failed or duplicate payments</h2>
+    <p>If you were charged but the balance wasn't added, or you were charged twice, write to us within 7 days with the
+      payment reference. Confirmed cases are refunded to the original payment method within 7–10 working days.</p>
+
+    <h2>4. Suspended accounts</h2>
+    <p>If we suspend an account for misuse or breaking the law, we may hold the remaining balance while we investigate,
+      and charges caused by the misuse are not refundable.</p>
+
+    <h2>5. How to ask</h2>
+    <p>Email <a href="mailto:support@spassociates.com">support@spassociates.com</a> from your account's email address with
+      your business name and payment reference.</p>
+    {% endif %}
+  </main>
+  <footer>© 2026 S P Associates Software Company, Hyderabad · <a href="/">geniusbot.co.in</a></footer>
+</body>
+</html>

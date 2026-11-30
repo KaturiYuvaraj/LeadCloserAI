@@ -71,10 +71,14 @@ def test_password_strength_validation():
 def test_self_service_account_registration(monkeypatch):
     monkeypatch.setenv("SIGNUP_ENABLED", "true")  # sign-up is closed unless switched on (20 Nov)
     unique_email = f"leadcloser_owner_{secrets.token_hex(4)}@example.com"
-    payload = {
+    payload = {  # the 29 Nov sign-up form: business type, name, mobile and accepting the Terms are required
         "company_name": "Apex Sales Corp",
+        "business_type": "Software & IT Services",
+        "full_name": "Apex Owner",
+        "phone": "9876543210",
         "email": unique_email,
         "password": "SecurePassword2026!",
+        "accept_terms": True,
     }
 
     res = client.post("/api/auth/register", json=payload)

@@ -97,6 +97,10 @@ async def serve_crm(request: Request):
     if not current_user:
         from fastapi.responses import RedirectResponse
         return RedirectResponse(url="/login?next=" + request.url.path, status_code=302)
+    # a Google sign-up gives its business details first (29 Nov)
+    from fastapi.responses import RedirectResponse
+    if current_user.get("business_type") is None and current_user.get("role") == "owner"             and current_user.get("account_status") not in ("approved",) and not is_platform_admin(current_user):
+        return RedirectResponse(url="/welcome", status_code=302)
     # every lookup is limited to the signed-in company (28 Nov: these were not, so a new customer saw
     # S P Associates' AI employees, API keys and orders)
     account_id = int(current_user["account_id"])
@@ -110,6 +114,7 @@ async def serve_crm(request: Request):
     employees = get_all_ai_employees(account_id=account_id)
     active_emp = get_active_ai_employee(account_id=account_id)
     phone_numbers = get_phone_numbers(account_id=account_id)
+    stats = call_stats(account_id)
 
     import os
     from config import VOBIZ_CALLER_ID, SARVAM_API_KEY, DIALER_PROVIDER, VOBIZ_AUTH_ID
@@ -134,11 +139,32 @@ async def serve_crm(request: Request):
         "employees": employees,
         "active_employee": active_emp,
         "phone_numbers": phone_numbers,
+        "stats": stats,
         "vobiz_caller_id": vobiz_caller_id,
         "sarvam_key_masked": sarvam_key_masked,
         "vobiz_auth_id_masked": vobiz_auth_id_masked,
         "dialer_provider": dialer_provider,
     })
+
+
+def call_stats(account_id: int) -> dict:
+    """Real numbers for the dashboard cards (29 Nov: '+14 today' and '78.4% connected' were fixed text)."""
+    from datetime import datetime, time as dtime, timedelta, timezone
+    from sqlalchemy import func
+    from core.db import SessionLocal
+    from models.call import Call
+    ist = timezone(timedelta(hours=5, minutes=30))
+    today = datetime.combine(datetime.now(ist).date(), dtime.min, tzinfo=ist).astimezone(timezone.utc).replace(tzinfo=None)
+    s = SessionLocal()
+    try:
+        q = s.query(Call).filter(Call.account_id == int(account_id))
+        total = q.count()
+        connected = q.filter(Call.talk_seconds > 0).count()
+        calls_today = q.filter(Call.created_at >= today).count()
+    finally:
+        s.close()
+    return {"total": total, "today": calls_today,
+            "connect_rate": f"{round(100 * connected / total)}%" if total else "—"}
 
 
 # ---------------------------------------------------------------- homepage voice demo
