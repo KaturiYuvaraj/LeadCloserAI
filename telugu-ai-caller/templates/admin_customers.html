@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Customers — GeniusBot Admin</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
+  <link rel="icon" type="image/png" href="/static/img/favicon.png">
+  <style>
+    :root { --navy: #0b1f4d; --blue: #1d4ed8; --teal: #2ee6b0; --amber: #f59e0b; --text: #0f172a; --soft: #64748b;
+            --line: #e2e8f0; --bg: #f4f7fc; --card: #fff; }
+    * { box-sizing: border-box; }
+    html { -webkit-text-size-adjust: 100%; }
+    body { margin: 0; font-family: 'Inter', sans-serif; background: var(--bg); color: var(--text); font-size: 14px; }
+    header { background: linear-gradient(160deg, #013a86 0%, #01122f 60%, #021c4a 100%); color: #fff; padding: 14px 20px; }
+    .bar { max-width: 1280px; margin: 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .brand { display: flex; align-items: center; gap: 8px; color: #fff; text-decoration: none;
+             font-family: 'Plus Jakarta Sans', sans-serif; font-weight: 800; font-size: 1.25rem; }
+    .brand img { width: 38px; height: 32px; object-fit: contain; }
+    .brand .bot { color: #fbbf24; }
+    .brand small { font-family: 'Inter', sans-serif; font-weight: 600; font-size: 0.75rem; color: var(--teal);
+                   border: 1px solid rgba(46,230,176,.4); border-radius: 999px; padding: 2px 8px; margin-left: 6px; }
+    .bar a.back { color: #dbe7ff; text-decoration: none; font-weight: 600; font-size: 0.9rem; white-space: nowrap; }
+    main { max-width: 1280px; margin: 0 auto; padding: 20px; }
+    h1 { font-family: 'Plus Jakarta Sans', sans-serif; color: var(--navy); font-size: 1.6rem; margin: 4px 0 2px; }
+    .sub { color: var(--soft); margin: 0 0 16px; }
+    .tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
+    .tab { border: 1px solid var(--line); background: var(--card); border-radius: 999px; padding: 7px 14px; cursor: pointer;
+           font-weight: 600; color: var(--soft); font-size: 0.85rem; }
+    .tab b { margin-left: 4px; color: var(--navy); }
+    .tab.on { background: var(--navy); color: #fff; border-color: var(--navy); }
+    .tab.on b { color: var(--teal); }
+    .tab.alert:not(.on) { border-color: #fcd34d; background: #fffbeb; }
+    .tools { display: flex; gap: 10px; margin-bottom: 12px; }
+    .tools input { flex: 1; max-width: 380px; border: 1px solid var(--line); border-radius: 10px; padding: 9px 12px; font: inherit; }
+    .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+    table { width: 100%; border-collapse: collapse; }
+    th { text-align: left; font-size: 0.75rem; text-transform: uppercase; letter-spacing: .04em; color: var(--soft);
+         padding: 10px 12px; background: #f8fafc; border-bottom: 1px solid var(--line); }
+    td { padding: 11px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+    tr.row { cursor: pointer; }
+    tr.row:hover td { background: #f8fbff; }
+    .muted { color: var(--soft); font-size: 0.82rem; }
+    .pill { display: inline-block; border-radius: 999px; padding: 2px 10px; font-size: 0.75rem; font-weight: 700; text-transform: capitalize; }
+    .s-trial { background: #eff6ff; color: #1e40af; } .s-pending { background: #fef3c7; color: #92400e; }
+    .s-approved { background: #dcfce7; color: #166534; } .s-rejected { background: #fee2e2; color: #991b1b; }
+    .s-suspended { background: #1f2937; color: #f9fafb; }
+    .ok { color: #16a34a; } .warn { color: #d97706; }
+    .empty { padding: 40px 16px; text-align: center; color: var(--soft); }
+    /* detail drawer */
+    .shade { position: fixed; inset: 0; background: rgba(2,10,30,.45); display: none; z-index: 50; }
+    .shade.open { display: block; }
+    aside { position: fixed; top: 0; right: 0; bottom: 0; width: min(560px, 100vw); background: #fff; z-index: 51;
+            transform: translateX(105%); transition: transform .25s ease; display: flex; flex-direction: column;
+            box-shadow: -20px 0 50px rgba(2,8,30,.25); }
+    aside.open { transform: none; }
+    .ahead { padding: 16px 20px; border-bottom: 1px solid var(--line); display: flex; justify-content: space-between; gap: 10px; align-items: flex-start; }
+    .ahead h2 { margin: 0; font-family: 'Plus Jakarta Sans', sans-serif; color: var(--navy); font-size: 1.2rem; }
+    .x { border: none; background: #f1f5f9; border-radius: 8px; width: 34px; height: 34px; cursor: pointer; font-size: 1rem; flex: none; }
+    .abody { padding: 16px 20px; overflow-y: auto; flex: 1; }
+    .sec { margin-bottom: 18px; }
+    .sec h3 { font-size: 0.78rem; text-transform: uppercase; letter-spacing: .05em; color: var(--soft); margin: 0 0 8px; }
+    dl { display: grid; grid-template-columns: 150px 1fr; gap: 6px 12px; margin: 0; }
+    dt { color: var(--soft); } dd { margin: 0; word-break: break-word; }
+    .usecase { background: #f8fafc; border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; white-space: pre-wrap; }
+    .notice { border-radius: 10px; padding: 10px 12px; margin-bottom: 14px; font-size: 0.86rem; }
+    .n-warn { background: #fffbeb; border: 1px solid #fde68a; color: #92400e; }
+    .n-err { background: #fef2f2; border: 1px solid #fecaca; color: #991b1b; }
+    .afoot { border-top: 1px solid var(--line); padding: 14px 20px; background: #f8fafc; }
+    .afoot textarea { width: 100%; border: 1px solid var(--line); border-radius: 10px; padding: 9px 12px; font: inherit; resize: vertical; min-height: 56px; }
+    .btns { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+    .btn { border: none; border-radius: 10px; padding: 9px 16px; font-weight: 700; cursor: pointer; font: inherit; font-weight: 700; }
+    .b-approve { background: #16a34a; color: #fff; } .b-reject { background: #fff; color: #b91c1c; border: 1px solid #fca5a5; }
+    .b-suspend { background: #111827; color: #fff; } .b-trial { background: #fff; color: var(--navy); border: 1px solid var(--line); }
+    .btn:disabled { opacity: .55; cursor: default; }
+    .msg { margin-top: 8px; font-size: 0.85rem; min-height: 1.2em; }
+    .hist li { margin-bottom: 4px; }
+    @media (max-width: 860px) {
+      thead { display: none; }
+      table, tbody, tr, td { display: block; width: 100%; }
+      tr.row { border-bottom: 1px solid var(--line); padding: 8px 4px; }
+      td { border: none; padding: 3px 12px; }
+      td.hide-sm { display: none; }
+    }
+    @media (max-width: 640px) {
+      main { padding: 14px 12px; }
+      h1 { font-size: 1.3rem; }
+      dl { grid-template-columns: 1fr; gap: 2px; }
+      dd { margin-bottom: 6px; }
+      .brand small { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="bar">
+      <a class="brand" href="/crm"><img src="/static/img/geniusbot-mark.png" alt=""> Genius<span class="bot">Bot</span><small>Owner</small></a>
+      <a class="back" href="/crm">← Back to dashboard</a>
+    </div>
+  </header>
+  <main>
+    <h1>Customers</h1>
+    <p class="sub">Businesses that signed up. Approve them before they can place real phone calls.</p>
+    <div class="tabs" id="tabs"></div>
+    <div class="tools"><input id="q" type="search" placeholder="Search business, name, email, phone or city" aria-label="Search customers"></div>
+    <div class="card">
+      <table>
+        <thead><tr><th>Business</th><th>Owner</th><th>Status</th><th class="hide-sm">Usage</th><th class="hide-sm">Signed up</th></tr></thead>
+        <tbody id="rows"><tr><td colspan="5" class="empty">Loading…</td></tr></tbody>
+      </table>
+    </div>
+  </main>
+
+  <div class="shade" id="shade"></div>
+  <aside id="drawer" aria-hidden="true">
+    <div class="ahead"><div><h2 id="dName"></h2><div class="muted" id="dSub"></div></div><button class="x" id="dClose" aria-label="Close">✕</button></div>
+    <div class="abody" id="dBody"></div>
+    <div class="afoot">
+      <textarea id="dNote" placeholder="Reason (needed to reject or suspend; the customer sees it)"></textarea>
+      <div class="btns">
+        <button class="btn b-approve" data-s="approved">Approve</button>
+        <button class="btn b-reject" data-s="rejected">Reject</button>
+        <button class="btn b-suspend" data-s="suspended">Suspend</button>
+        <button class="btn b-trial" data-s="trial">Back to trial</button>
+      </div>
+      <div class="msg" id="dMsg"></div>
+    </div>
+  </aside>
+
+  <script>
+    const STATUSES = ["pending", "trial", "approved", "rejected", "suspended"];
+    const LABEL = { "": "All", pending: "Waiting for approval", trial: "Trial", approved: "Approved", rejected: "Rejected", suspended: "Suspended" };
+    let current = new URLSearchParams(location.search).get("status") || "";
+    let openId = null;
+    const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    const date = (iso) => iso ? new Date(iso).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }) : "";
+    const when = (iso) => iso ? new Date(iso).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }) : "";
+    const pill = (s) => `<span class="pill s-${esc(s)}">${esc(LABEL[s] || s)}</span>`;
+
+    async function api(url, opts) {
+      const r = await fetch(url, opts);
+      const data = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(data.detail || "Something went wrong.");
+      return data;
+    }
+
+    async function load() {
+      const q = document.getElementById("q").value.trim();
+      const data = await api(`/api/platform/customers?status=${encodeURIComponent(current)}&q=${encodeURIComponent(q)}`);
+      const total = Object.values(data.counts).reduce((a, b) => a + b, 0);
+      document.getElementById("tabs").innerHTML = ["", ...STATUSES].map((s) =>
+        `<button class="tab ${s === current ? "on" : ""} ${s === "pending" && data.counts.pending ? "alert" : ""}" data-s="${s}">${LABEL[s]}<b>${s ? data.counts[s] || 0 : total}</b></button>`).join("");
+      const rows = data.customers;
+      document.getElementById("rows").innerHTML = rows.length ? rows.map((c) => `
+        <tr class="row" data-id="${c.id}">
+          <td><strong>${esc(c.name)}</strong><div class="muted">${esc(c.business_type)}${c.city ? " · " + esc(c.city) : ""}</div></td>
+          <td>${esc(c.owner_name || "—")}<div class="muted">${esc(c.owner_email)} ${c.email_verified ? '<span class="ok" title="Email verified">✓</span>' : '<span class="warn" title="Email not verified">(not verified)</span>'}</div>
+              <div class="muted">${esc(c.phone)}</div></td>
+          <td>${pill(c.status)}${c.status === "pending" ? `<div class="muted">since ${esc(when(c.status_changed_at))}</div>` : ""}</td>
+          <td class="hide-sm muted">${c.employees} AI employees<br>${c.leads} leads · ${c.calls} calls<br>Balance ₹${c.balance.toFixed(2)}</td>
+          <td class="hide-sm muted">${esc(date(c.created_at))}</td>
+        </tr>`).join("") : `<tr><td colspan="5" class="empty">No customers ${current ? "in " + esc(LABEL[current].toLowerCase()) : "yet"}.</td></tr>`;
+    }
+
+    async function openCustomer(id) {
+      openId = id;
+      document.getElementById("dMsg").textContent = "";
+      document.getElementById("dNote").value = "";
+      const { customer: c } = await api(`/api/platform/customers/${id}`);
+      document.getElementById("dName").textContent = c.name;
+      document.getElementById("dSub").innerHTML = `${pill(c.status)} · signed up ${esc(date(c.created_at))}`;
+      const k = c.kyc || {};
+      const kyc = Object.keys(k).length ? `
+        <dl>
+          <dt>Registered name</dt><dd>${esc(k.legal_name)}</dd>
+          <dt>GSTIN</dt><dd>${esc(k.gstin || "—")}</dd>
+          <dt>PAN</dt><dd>${esc(k.pan || "—")}</dd>
+          <dt>Website</dt><dd>${k.website ? esc(k.website) : "—"}</dd>
+          <dt>Calls a month</dt><dd>${esc(k.monthly_calls)}</dd>
+          <dt>Numbers come from</dt><dd>${esc(k.lead_source)}${k.lead_source === "Bought or rented lists" ? ' <span class="warn">⚠ check consent</span>' : ""}</dd>
+          <dt>Accepted calling rules</dt><dd>${k.accepted_rules ? "Yes" : "No"}</dd>
+          <dt>Sent</dt><dd>${esc(when(k.sent_at))} by ${esc(k.sent_by)}</dd>
+        </dl>
+        <div class="sec" style="margin-top:10px"><h3>What their calls are about</h3><div class="usecase">${esc(k.use_case)}</div></div>`
+        : `<p class="muted">They haven't sent their business details yet (no "Request approval").</p>`;
+      const trial = Object.values(c.trial_today || {}).map((t) => `${t.used}/${t.limit} ${esc(t.label)}`).join(" · ");
+      document.getElementById("dBody").innerHTML = `
+        ${c.note ? `<div class="notice ${c.status === "suspended" || c.status === "rejected" ? "n-err" : "n-warn"}"><strong>Reason shown to them:</strong> ${esc(c.note)}</div>` : ""}
+        <div class="sec"><h3>Business</h3><dl>
+          <dt>Type</dt><dd>${esc(c.business_type || "—")}</dd>
+          <dt>City</dt><dd>${esc(c.city || "—")}</dd>
+          <dt>Phone</dt><dd>${esc(c.phone || "—")}</dd>
+          <dt>Balance</dt><dd>₹${c.balance.toFixed(2)}</dd>
+          <dt>Activity</dt><dd>${c.employees.length} AI employees · ${c.leads} leads · ${c.calls} calls</dd>
+          ${trial && c.status !== "approved" ? `<dt>Trial use today</dt><dd>${trial}</dd>` : ""}
+        </dl></div>
+        <div class="sec"><h3>Approval details</h3>${kyc}</div>
+        <div class="sec"><h3>People</h3><dl>${c.users.map((u) => `<dt>${esc(u.role)}</dt><dd>${esc(u.name || "—")} · ${esc(u.email)}
+          ${u.email_verified ? '<span class="ok">✓ verified</span>' : '<span class="warn">not verified</span>'}${u.google ? " · Google" : ""}${u.phone ? " · " + esc(u.phone) : ""}</dd>`).join("")}</dl></div>
+        ${c.employees.length ? `<div class="sec"><h3>AI employees</h3><div class="muted">${c.employees.map((e) => esc(e.name) + " (" + esc(e.status) + ")").join(", ")}</div></div>` : ""}
+        <div class="sec"><h3>History</h3><ul class="hist muted">${c.history.map((h) => `<li>${esc(when(h.at))} · ${esc(h.action.replace(/_/g, " "))}${h.details && h.details.note ? " · " + esc(h.details.note) : ""}${h.details && h.details.by ? " · by " + esc(h.details.by) : ""}</li>`).join("") || "<li>Nothing yet</li>"}</ul></div>`;
+      document.querySelectorAll(".btns .btn").forEach((b) => { b.disabled = b.dataset.s === c.status; });
+      document.getElementById("drawer").classList.add("open");
+      document.getElementById("drawer").setAttribute("aria-hidden", "false");
+      document.getElementById("shade").classList.add("open");
+    }
+
+    function closeDrawer() {
+      document.getElementById("drawer").classList.remove("open");
+      document.getElementById("drawer").setAttribute("aria-hidden", "true");
+      document.getElementById("shade").classList.remove("open");
+      openId = null;
+    }
+
+    async function setStatus(status, btn) {
+      const note = document.getElementById("dNote").value.trim();
+      const msg = document.getElementById("dMsg");
+      if ((status === "rejected" || status === "suspended") && note.length < 5) {
+        msg.innerHTML = '<span class="warn">Write the reason first: the customer will see it.</span>';
+        document.getElementById("dNote").focus();
+        return;
+      }
+      const names = { approved: "approve", rejected: "reject", suspended: "suspend", trial: "move back to trial" };
+      if (!confirm(`Do you want to ${names[status]} ${document.getElementById("dName").textContent}?`)) return;
+      btn.disabled = true;
+      try {
+        await api(`/api/platform/customers/${openId}/status`, { method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ status, note }) });
+        await openCustomer(openId);
+        document.getElementById("dMsg").innerHTML = '<span class="ok">Saved. The customer has been emailed (if email is set up).</span>';
+        load();
+      } catch (e) { msg.innerHTML = `<span class="warn">${esc(e.message)}</span>`; btn.disabled = false; }
+    }
+
+    document.getElementById("tabs").addEventListener("click", (e) => {
+      const t = e.target.closest(".tab"); if (!t) return;
+      current = t.dataset.s;
+      history.replaceState(null, "", current ? `?status=${current}` : location.pathname);
+      load();
+    });
+    document.getElementById("rows").addEventListener("click", (e) => { const r = e.target.closest("tr.row"); if (r) openCustomer(r.dataset.id); });
+    document.querySelectorAll(".btns .btn").forEach((b) => b.addEventListener("click", () => setStatus(b.dataset.s, b)));
+    document.getElementById("dClose").addEventListener("click", closeDrawer);
+    document.getElementById("shade").addEventListener("click", closeDrawer);
+    document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeDrawer(); });
+    let timer; document.getElementById("q").addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(load, 250); });
+    load().catch((e) => { document.getElementById("rows").innerHTML = `<tr><td colspan="5" class="empty">${esc(e.message)}</td></tr>`; });
+  </script>
+</body>
+</html>

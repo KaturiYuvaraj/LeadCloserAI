@@ -4,7 +4,8 @@ AI Employees Router - Persona Management, Draft Generation & Lifecycle
 from typing import Dict, Any, Optional
 from fastapi import Depends
 from fastapi import APIRouter, HTTPException, Request
-from core.auth import get_current_user, get_request_account_id, login_when_strict
+from core.auth import get_current_user, get_optional_user, get_request_account_id, login_when_strict
+from core import usage
 
 from database import (
     get_all_ai_employees,
@@ -40,7 +41,7 @@ async def api_get_employees(request: Request):
 
 
 @router.post("/api/employees/generate")
-async def api_generate_employee_draft(payload: Dict[str, Any]):
+async def api_generate_employee_draft(payload: Dict[str, Any], request: Request):
     """
     AI Assistant to generate a production-ready AI employee draft from a plain instruction.
     Status is strictly 'draft' and requires admin approval before activation.
@@ -48,6 +49,7 @@ async def api_generate_employee_draft(payload: Dict[str, Any]):
     instruction = payload.get("instruction", "").strip()
     if not instruction:
         raise HTTPException(status_code=400, detail="User instruction is required.")
+    usage.use(get_optional_user(request), "ai_draft")
 
     preferred_language = payload.get("language")
     draft = await employee_builder.generate_draft_from_instruction(
@@ -157,8 +159,9 @@ async def api_test_employee_voice(emp_id: int, payload: Optional[Dict[str, Any]]
     and return base64-encoded audio for instant in-browser auditioning.
     """
     emp = _own(emp_id, user)
+    usage.use(user, "voice_sample")
 
-    text = (payload or {}).get("text") or emp.get("greeting") or "Hello, this is a voice test."
+    text = ((payload or {}).get("text") or emp.get("greeting") or "Hello, this is a voice test.")[:500]
     lang = emp.get("primary_language", "te-IN")
     speaker = emp.get("speaker_id", "meera")
 

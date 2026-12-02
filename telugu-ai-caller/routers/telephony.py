@@ -55,10 +55,10 @@ async def api_list_phone_numbers(request: Request):
 
 @router.post("/api/call/outbound")
 async def api_outbound_call(payload: Dict[str, Any], request: Request):
-    from core.auth import get_current_user
+    from core.auth import get_current_user, is_platform_admin
     # Placing a call always needs a signed-in user. Before 20 Nov, naming another provider in the
     # request ("provider": "exotel") skipped the login check below.
-    get_current_user(request)
+    caller = get_current_user(request)
     to_phone = payload.get("phone")
     lead_id = payload.get("lead_id")
     provider_override = payload.get("provider")
@@ -78,6 +78,9 @@ async def api_outbound_call(payload: Dict[str, Any], request: Request):
             payload = {**payload, "consent_confirmed": True}
         return await start_manual_call(int(lead_id), user, payload)
 
+    # The older direct providers skip the dialer's rules (approval, opt-outs, calling hours): platform owner only (2 Dec)
+    if not is_platform_admin(caller):
+        raise HTTPException(status_code=403, detail="Calls are placed through the dialer. Use 'Call now' on a lead.")
     host = request.headers.get("host")
 
     # Check requested or active telephony provider
@@ -204,6 +207,19 @@ async def websocket_web_call(
     Supports trilingual conversation in Telugu, Hindi, and English based on the customer.
     """
     await websocket.accept()
+    # 2 Dec: this socket was open to anyone (Sarvam speech on our credit, any company's lead). Now: signed in,
+    # own leads only, and counted like the browser voice test.
+    from core.auth import get_optional_user
+    from core import usage
+    try:
+        user = get_optional_user(websocket)
+        if user and lead_id and not get_lead_by_id(lead_id, account_id=int(user["account_id"])):
+            raise HTTPException(status_code=404, detail="Lead not found")
+        usage.use(user, "voice_test")
+    except HTTPException as e:
+        await websocket.send_json({"event": "error", "message": e.detail})
+        await websocket.close(code=1008)
+        return
     logger.info(f"Interactive Web Call started. Lead ID: {lead_id}, Preferred Lang: {lang}")
 
     conversation_history: List[Dict[str, str]] = []
@@ -447,6 +463,11 @@ async def websocket_telephony(websocket: WebSocket, lead_id: Optional[int] = Que
     Streams 8kHz mu-law audio bidirectionally for real phone calls.
     """
     await websocket.accept()
+    from voice_agent import webhook_auth
+    if not webhook_auth.allowed(dict(websocket.query_params)):  # 2 Dec: was open to anyone
+        logger.warning("Phone stream rejected: wrong or missing key")
+        await websocket.close(code=1008)
+        return
     logger.info(f"Twilio Telephony Media Stream connected. Lead: {lead_id}")
 
     stream_sid = None
@@ -629,6 +650,11 @@ async def websocket_exotel_agentstream(websocket: WebSocket, lead_id: Optional[i
     interruptions, and conversational audio turn-taking with VAD.
     """
     await websocket.accept()
+    from voice_agent import webhook_auth
+    if not webhook_auth.allowed(dict(websocket.query_params)):  # 2 Dec: was open to anyone
+        logger.warning("Phone stream rejected: wrong or missing key")
+        await websocket.close(code=1008)
+        return
     logger.info(f"Exotel AgentStream WebSocket connected. Lead ID: {lead_id}")
 
     stream_id = None

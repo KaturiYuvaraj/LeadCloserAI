@@ -144,13 +144,19 @@ class PipecatCallClient {
           wait_ms: this.silenceTimeoutMs
         })
       });
-      if (!resp.ok) throw new Error(`Voice server returned ${resp.status}`);
+      if (!resp.ok) {
+        // 2 Dec: say why (no live AI employee, trial limit for today, account suspended, signed out)
+        const body = await resp.json().catch(() => ({}));
+        const why = new Error(body.detail || `Voice server returned ${resp.status}`);
+        why.userMessage = body.detail;
+        throw why;
+      }
       const answer = await resp.json();
       this.sessionId = answer.session_id;
       await this.pc.setRemoteDescription({ sdp: answer.sdp, type: answer.type });
     } catch (err) {
       console.error("Voice call setup failed:", err);
-      this.status("కాల్ కనెక్ట్ కాలేదు. (Could not connect the call)");
+      this.status(err && err.userMessage ? err.userMessage : "కాల్ కనెక్ట్ కాలేదు. (Could not connect the call)");
       this.cleanup();
     }
   }

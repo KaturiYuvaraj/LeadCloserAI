@@ -368,8 +368,11 @@ async def api_override_lead_outcome(lead_id: int, payload: Dict[str, Any], reque
 
 
 @router.post("/api/leads/discover", dependencies=[Depends(login_when_strict)])
-async def api_discover_leads(payload: Dict[str, Any]):
+async def api_discover_leads(payload: Dict[str, Any], request: Request):
     """Discover prospective leads via Apollo.io B2B search or Apify web scraping."""
+    from core.auth import get_optional_user
+    from core import usage
+    usage.use(get_optional_user(request), "lead_discovery")  # paid third-party credits: approved companies only
     provider_name = payload.get("provider", "apollo").lower()
     filters = payload.get("filters", {})
     limit = int(payload.get("limit", 15))
@@ -440,6 +443,9 @@ async def api_enrich_lead(lead_id: int, request: Request, payload: Optional[Dict
     Enrich an existing CRM lead with organization intelligence, tech stack, and digital footprint
     via active Apollo or Apify providers.
     """
+    from core.auth import get_optional_user
+    from core import usage
+    usage.use(get_optional_user(request), "lead_discovery")
     account_id = get_request_account_id(request)
     lead = get_lead_by_id(lead_id, account_id=account_id)
     if not lead:

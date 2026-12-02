@@ -18,6 +18,7 @@ from models.api_key import ApiKey
 from models.billing_order import BillingOrder
 from models.campaign import Campaign
 from models.call_job import CallJob
+from models.usage_counter import UsageCounter
 
 __all__ = [
     "Base",
@@ -36,4 +37,5 @@ __all__ = [
     "BillingOrder",
     "Campaign",
     "CallJob",
+    "UsageCounter",
 ]

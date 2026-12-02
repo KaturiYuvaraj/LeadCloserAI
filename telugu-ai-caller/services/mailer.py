@@ -87,3 +87,52 @@ async def send_password_reset(to: str, link: str) -> bool:
                       "We received a request to reset the password for your GeniusBot account. "
                       "If you didn't ask for this, you can ignore this email: your password stays the same.",
                       "Choose a new password", link, "This link works for 30 minutes and only once.")
+
+
+def admin_emails() -> list:
+    """Who hears about new approval requests: ADMIN_NOTIFY_EMAIL (comma-separated), else the platform owner."""
+    raw = os.getenv("ADMIN_NOTIFY_EMAIL", "").strip()
+    if raw:
+        return [e.strip() for e in raw.split(",") if e.strip()]
+    try:
+        from core.auth import PLATFORM_ACCOUNT_ID
+        from core.db import SessionLocal
+        from models import User
+        s = SessionLocal()
+        try:
+            return [u.email for u in s.query(User).filter(User.account_id == PLATFORM_ACCOUNT_ID,
+                                                          User.role.in_(("owner", "admin"))).all()]
+        finally:
+            s.close()
+    except Exception:
+        return []
+
+
+async def send_approval_request(business: str, owner_email: str) -> bool:
+    link = base_url() + "/admin/customers?status=pending"
+    sent = False
+    for to in admin_emails():
+        sent = await send(to, f"Approval request: {business}", "A business asked to start real calls",
+                          f"{business} ({owner_email}) sent their details and is waiting for approval.",
+                          "Review in GeniusBot", link, "Approve, reject or ask for more details from Admin → Customers.") or sent
+    return sent
+
+
+STATUS_MAIL = {
+    "approved": ("Your GeniusBot account is approved", "You're approved for real calls",
+                 "Your business is approved. Your AI employee can now place real phone calls from your dashboard."),
+    "rejected": ("About your GeniusBot approval request", "We couldn't approve your account yet",
+                 "We couldn't approve real calling for your business yet."),
+    "suspended": ("Your GeniusBot account is suspended", "Your account is suspended",
+                  "Calling and paid features are paused on your GeniusBot account."),
+}
+
+
+async def send_status_change(to: str, status: str, note: str = "") -> bool:
+    if status not in STATUS_MAIL:
+        return False
+    subject, title, intro = STATUS_MAIL[status]
+    if note:
+        intro += f" Reason: {note}"
+    return await send(to, subject, title, intro, "Open my dashboard", base_url() + "/crm",
+                      "Questions? Reply to support@spassociates.com.")

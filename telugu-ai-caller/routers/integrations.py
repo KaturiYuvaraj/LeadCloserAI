@@ -35,8 +35,11 @@ async def api_update_profile(data: Dict[str, Any], request: Request):
 
 
 @router.post("/api/tts/test")
-async def api_test_tts(payload: Dict[str, Any]):
-    text = payload.get("text", "నమస్కారం! మేము మీ వ్యాపారం కోసం అధునాతన సాఫ్ట్‌వేర్ మరియు AI సేవలను అందిస్తున్నాము.")
+async def api_test_tts(payload: Dict[str, Any], request: Request):
+    from core.auth import get_optional_user
+    from core import usage
+    usage.use(get_optional_user(request), "voice_sample")  # paid Sarvam speech: trial accounts have a daily limit
+    text = str(payload.get("text") or "నమస్కారం! మేము మీ వ్యాపారం కోసం అధునాతన సాఫ్ట్‌వేర్ మరియు AI సేవలను అందిస్తున్నాము.")[:500]
     speaker = payload.get("speaker", DEFAULT_TTS_SPEAKER)
     model = payload.get("model", DEFAULT_TTS_MODEL)
     language_code = payload.get("language_code")

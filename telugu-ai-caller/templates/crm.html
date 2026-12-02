@@ -3303,7 +3303,7 @@ input[type="checkbox"] {
 
 </style>
   <link rel="stylesheet" href="/static/css/calling-station.css?v=1.6">
-  <link rel="stylesheet" href="/static/css/geniusbot-dashboard.css?v=1.1">
+  <link rel="stylesheet" href="/static/css/geniusbot-dashboard.css?v=1.2">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Telugu:wght@400;600;700&family=Noto+Sans+Tamil:wght@400;600;700&family=Noto+Sans+Kannada:wght@400;600;700&family=Noto+Sans+Malayalam:wght@400;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -3440,6 +3440,13 @@ input[type="checkbox"] {
               <svg class="crm-nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="16 18 22 12 16 6"></polyline><polyline points="8 6 2 12 8 18"></polyline></svg>
               <span>&lt;/&gt; Developers</span>
             </button>
+            {% if is_platform_admin %}
+            <div class="crm-sidebar-section-title">GeniusBot Owner</div>
+            <a class="crm-nav-item" id="navItemCustomers" href="/admin/customers" style="text-decoration:none">
+              <svg class="crm-nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
+              <span>Customers</span>
+            </a>
+            {% endif %}
           </nav>
         </div>
 
@@ -3566,16 +3573,34 @@ input[type="checkbox"] {
           <button type="button" onclick="gbResendVerification(this)">Resend email</button>
         </div>
         {% endif %}
-        {% if current_user and current_user.account_status in ("trial", "pending") %}
-        <div class="gb-account-banner gb-banner-info">
+        {% set st = account_state.status if account_state else "approved" %}
+        {% if current_user and not is_platform_admin and st != "approved" %}
+        {% set trial_bits = [] %}
+        {% for t in (account_state.trial or {}).values() %}{% set _ = trial_bits.append(t.used ~ "/" ~ t.limit ~ " " ~ t.label) %}{% endfor %}
+        {% if st == "trial" %}
+        <div class="gb-account-banner gb-banner-info" id="gbTrialBanner">
           <span>🧪 <strong>Trial account:</strong> set up and test your AI employee in the browser. Real phone calls start after
-            your business is approved{% if current_user.account_status == "pending" %} (approval requested: we'll email you){% endif %}.</span>
+            your business is approved.{% if trial_bits %}<br><small>Used today: {{ trial_bits|join(" · ") }}</small>{% endif %}</span>
+          {% if current_user.role in ("owner", "admin") %}<button type="button" onclick="gbOpenApproval()">Request approval</button>{% endif %}
         </div>
-        {% elif current_user and current_user.account_status in ("rejected", "suspended") %}
-        <div class="gb-account-banner gb-banner-error">
-          <span>⛔ Calling is {{ "suspended" if current_user.account_status == "suspended" else "not approved" }} for this account.
-            Please contact <a href="mailto:support@spassociates.com">support@spassociates.com</a>.</span>
+        {% elif st == "pending" %}
+        <div class="gb-account-banner gb-banner-info" id="gbTrialBanner">
+          <span>⏳ <strong>Approval requested.</strong> We're checking your business details, usually within one working day,
+            and we'll email you. You can keep testing in the browser meanwhile.{% if trial_bits %}<br><small>Used today: {{ trial_bits|join(" · ") }}</small>{% endif %}</span>
+          {% if current_user.role in ("owner", "admin") %}<button type="button" class="gb-btn-ghost" onclick="gbOpenApproval()">Edit details</button>{% endif %}
         </div>
+        {% elif st == "rejected" %}
+        <div class="gb-account-banner gb-banner-error" id="gbTrialBanner">
+          <span>⛔ <strong>We couldn't approve calling yet.</strong>{% if account_state.note %} Reason: {{ account_state.note }}{% endif %}
+            Fix the details and send them again, or write to <a href="mailto:support@spassociates.com">support@spassociates.com</a>.</span>
+          {% if current_user.role in ("owner", "admin") %}<button type="button" onclick="gbOpenApproval()">Update &amp; resend</button>{% endif %}
+        </div>
+        {% elif st == "suspended" %}
+        <div class="gb-account-banner gb-banner-error" id="gbTrialBanner">
+          <span>⛔ <strong>This account is suspended.</strong>{% if account_state.note %} Reason: {{ account_state.note }}{% endif %}
+            Calls and paid features are paused. Please contact <a href="mailto:support@spassociates.com">support@spassociates.com</a>.</span>
+        </div>
+        {% endif %}
         {% endif %}
 
         <!-- PAGE SUB-HEADER -->
@@ -6195,8 +6220,8 @@ input[type="checkbox"] {
   <!-- ================================================================= -->
   <script src="/api/voice/config.js"></script>
   <script src="/static/js/call_client.js"></script>
-  <script src="/static/js/pipecat_call_client.js?v=2.0"></script>
-  <script src="/static/js/app.js?v=5.9.0"></script>
+  <script src="/static/js/pipecat_call_client.js?v=2.1"></script>
+  <script src="/static/js/app.js?v=5.9.1"></script>
   <script>
     // Initialize lead selection safely once DOMContentLoaded has finished
     document.addEventListener("DOMContentLoaded", function() {
@@ -6211,6 +6236,79 @@ input[type="checkbox"] {
   <!-- ================================================================= -->
   
   <!-- ================================================================= -->
+
+  {% if current_user and not is_platform_admin and account_state and account_state.status in ("trial", "pending", "rejected") and current_user.role in ("owner", "admin") %}
+  {% set k = account_state.kyc or {} %}
+  <!-- Request approval (step 3, 2 Dec): the business details the GeniusBot owner checks before real calls -->
+  <div class="gb-approval-shade" id="gbApprovalShade" hidden>
+    <div class="gb-approval-card" role="dialog" aria-modal="true" aria-labelledby="gbApprovalTitle">
+      <div class="gb-approval-head">
+        <div><h2 id="gbApprovalTitle">Request approval for real calls</h2>
+          <p>We check every business before it can call people. This keeps your number and ours safe from spam reports.</p></div>
+        <button type="button" class="gb-approval-x" onclick="gbCloseApproval()" aria-label="Close">✕</button>
+      </div>
+      <form id="gbApprovalForm" novalidate>
+        <label>Registered business name<input id="apLegal" maxlength="200" value="{{ k.legal_name or (profile.company_name if profile else '') }}" placeholder="As on your GST or PAN"></label>
+        <div class="gb-approval-row">
+          <label>GSTIN <small>(or PAN)</small><input id="apGst" maxlength="15" value="{{ k.gstin or '' }}" placeholder="36ABCDE1234F1Z5" autocapitalize="characters"></label>
+          <label>PAN <small>(if no GST)</small><input id="apPan" maxlength="10" value="{{ k.pan or '' }}" placeholder="ABCDE1234F" autocapitalize="characters"></label>
+        </div>
+        <label>Website or social page <small>(optional)</small><input id="apWeb" maxlength="200" value="{{ k.website or '' }}" placeholder="https://"></label>
+        <div class="gb-approval-row">
+          <label>Calls a month (about)<select id="apMonthly"><option value="">Choose</option>{% for m in approval_options.monthly %}<option {{ 'selected' if k.monthly_calls == m }}>{{ m }}</option>{% endfor %}</select></label>
+          <label>Where your numbers come from<select id="apSource"><option value="">Choose</option>{% for m in approval_options.sources %}<option {{ 'selected' if k.lead_source == m }}>{{ m }}</option>{% endfor %}</select></label>
+        </div>
+        <label>What will your AI employee call people about?<textarea id="apUse" maxlength="1000" rows="3" placeholder="e.g. We call people who enquired about our flats in Kompally, share prices and book site visits.">{{ k.use_case or '' }}</textarea></label>
+        <label class="gb-approval-check"><input type="checkbox" id="apRules" {{ 'checked' if k.accepted_rules }}>
+          <span>I'll call only people who may be contacted, respect DND and "don't call me" requests, and call between 9 AM and 9 PM, as in the <a href="/terms" target="_blank">Terms</a>.</span></label>
+        <div class="gb-approval-err" id="apErr" role="alert"></div>
+        <div class="gb-approval-actions">
+          <button type="button" class="gb-btn-ghost" onclick="gbCloseApproval()">Cancel</button>
+          <button type="submit" id="apSend">Send for approval</button>
+        </div>
+      </form>
+    </div>
+  </div>
+  <script>
+    (function () {
+      const shade = document.getElementById("gbApprovalShade");
+      window.gbOpenApproval = () => { shade.hidden = false; document.getElementById("apLegal").focus(); };
+      window.gbCloseApproval = () => { shade.hidden = true; };
+      shade.addEventListener("click", (e) => { if (e.target === shade) gbCloseApproval(); });
+      document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !shade.hidden) gbCloseApproval(); });
+      const v = (id) => document.getElementById(id).value.trim();
+      const err = document.getElementById("apErr");
+      const fail = (m, id) => { err.textContent = m; err.style.display = "block"; if (id) document.getElementById(id).focus(); };
+      document.getElementById("gbApprovalForm").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        err.style.display = "none";
+        const gst = v("apGst").toUpperCase().replace(/\s/g, ""), pan = v("apPan").toUpperCase().replace(/\s/g, "");
+        if (v("apLegal").length < 2) return fail("Please enter your registered business name.", "apLegal");
+        if (!gst && !pan) return fail("Please give your GSTIN or your PAN.", "apGst");
+        if (gst && !/^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/.test(gst)) return fail("That GSTIN doesn't look right (15 characters, e.g. 36ABCDE1234F1Z5).", "apGst");
+        if (pan && !/^[A-Z]{5}\d{4}[A-Z]$/.test(pan)) return fail("That PAN doesn't look right (10 characters, e.g. ABCDE1234F).", "apPan");
+        if (!v("apMonthly")) return fail("Please choose about how many calls you'll make a month.", "apMonthly");
+        if (!v("apSource")) return fail("Please choose where your phone numbers come from.", "apSource");
+        if (v("apUse").length < 20) return fail("Please tell us in a sentence or two what your calls are about.", "apUse");
+        if (!document.getElementById("apRules").checked) return fail("Please confirm you'll follow the calling rules.", "apRules");
+        const btn = document.getElementById("apSend");
+        btn.disabled = true;
+        try {
+          const r = await fetch("/api/account/request-approval", { method: "POST", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ legal_name: v("apLegal"), gstin: gst, pan, website: v("apWeb"), monthly_calls: v("apMonthly"),
+                                   lead_source: v("apSource"), use_case: v("apUse"), accept_rules: true }) });
+          const data = await r.json().catch(() => ({}));
+          if (!r.ok) throw new Error(data.detail || "Couldn't send. Please try again.");
+          const done = document.createElement("p");
+          done.className = "gb-approval-done";
+          done.textContent = "✅ " + (data.message || "Sent.");
+          document.getElementById("gbApprovalForm").replaceChildren(done);
+          setTimeout(() => location.reload(), 2200);
+        } catch (ex) { fail(ex.message); btn.disabled = false; }
+      });
+    })();
+  </script>
+  {% endif %}
   <script src="/static/js/vendor/lucide.min.js"></script>
   <script>if (window.lucide) { lucide.createIcons(); }</script>
 </body>

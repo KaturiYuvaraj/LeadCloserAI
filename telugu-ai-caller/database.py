@@ -232,7 +232,8 @@ def init_db():
         new_columns = {
             "accounts": [("business_type", "VARCHAR(64)"), ("contact_phone", "VARCHAR(32)"), ("city", "VARCHAR(128)"),
                          ("status", "VARCHAR(16) NOT NULL DEFAULT 'trial'"),
-                         ("balance_inr", "NUMERIC(12, 2) NOT NULL DEFAULT 0")],
+                         ("balance_inr", "NUMERIC(12, 2) NOT NULL DEFAULT 0"),
+                         ("kyc", "JSON"), ("status_note", "VARCHAR(500)"), ("status_changed_at", "DATETIME")],
             "users": [("full_name", "VARCHAR(255)"), ("phone", "VARCHAR(32)"),
                       ("email_verified", "BOOLEAN NOT NULL DEFAULT 0"), ("google_sub", "VARCHAR(64)")],
         }

@@ -24,4 +24,8 @@ class Account(Base):
     city: Any = Column(String(128), nullable=True)
     status: Any = Column(String(16), nullable=False, default="trial")  # trial | pending | approved | rejected | suspended
     balance_inr: Any = Column(Numeric(12, 2), nullable=False, default=0)  # prepaid GeniusBot balance (Razorpay top-ups)
+    # step 3 (2 Dec): the approval request and the platform owner's decision
+    kyc: Any = Column(JSON, nullable=True)  # what the customer sent with "Request approval" (GST, PAN, website, use)
+    status_note: Any = Column(String(500), nullable=True)  # the reason shown to the customer (rejected / suspended)
+    status_changed_at: Any = Column(DateTime(timezone=True), nullable=True)
     created_at: Any = Column(DateTime(timezone=True), nullable=False, server_default=func.now())

@@ -1304,7 +1304,8 @@ document.addEventListener("DOMContentLoaded", () => {
         const audio = new Audio(url);
         audio.play();
       } else {
-        alert("Voice test failed: " + resp.statusText);
+        const body = await resp.json().catch(() => ({}));
+        alert(body.detail || ("Voice test failed: " + resp.statusText));
       }
     } catch (e) {
       alert("Error: " + e.message);
@@ -2601,7 +2602,8 @@ document.addEventListener("DOMContentLoaded", () => {
       });
 
       if (!resp.ok) {
-        throw new Error("TTS preview failed");
+        const body = await resp.json().catch(() => ({}));
+        throw new Error(body.detail || "TTS preview failed");
       }
 
       const blob = await resp.blob();
@@ -4312,7 +4314,12 @@ Lead updated to DEMO_BOOKED.`);
           body: JSON.stringify({ message: "Hello, testing the trilingual sales rep." })
         });
         const data = await resp.json();
-        if (data && streamBox) {
+        if (!resp.ok && streamBox) {  // trial limit, suspended account (2 Dec)
+          const note = document.createElement("div");
+          note.style.cssText = "padding: 10px 14px; background: #fef2f2; border-radius: 8px; border: 1px solid #fecaca; color: #991b1b; margin-top: 8px;";
+          note.textContent = data.detail || "Couldn't run the test.";
+          streamBox.appendChild(note);
+        } else if (data && streamBox) {
           const reply = data.reply || data.response || "Our AI sales employee is connected on the live audio channel.";
           const msgDiv = document.createElement("div");
           msgDiv.style.cssText = "padding: 10px 14px; background: #eff6ff; border-radius: 8px; border: 1px solid #bfdbfe; align-self: flex-start; max-width: 80%; margin-top: 8px;";

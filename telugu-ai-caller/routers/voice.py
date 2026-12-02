@@ -48,6 +48,9 @@ from pipecat.runner.utils import parse_telephony_websocket
 
 from voice_agent.session import BaseCallSession, PhoneCallSession, VobizCallSession, WebCallSession
 from voice_agent.dialer import call_queue
+from core import usage
+from core.auth import get_optional_user
+from database import get_lead_by_id, get_ai_employee_by_id, get_all_ai_employees
 from voice_agent import webhook_auth
 from voice_agent import inbound_hours
 from voice_agent.vobiz import build_answer_xml, build_transfer_xml, parse_start_message
@@ -107,17 +110,51 @@ async def voice_engine_config():
     return Response(content=f'window.LC_VOICE_ENGINE = "{engine}";\n', media_type="application/javascript")
 
 
+def _web_test_target(user: Optional[Dict[str, Any]], offer: "VoiceOffer") -> Optional[int]:
+    """The AI employee for a browser test, checked against the signed-in company (2 Dec: before this, anyone could
+    start a voice session without signing in, on our Sarvam credit, with any company's lead or employee)."""
+    if not user:  # auth off (local development)
+        return offer.employee_id
+    account_id = int(user["account_id"])
+    if offer.lead_id and not get_lead_by_id(int(offer.lead_id), account_id=account_id):
+        raise HTTPException(status_code=404, detail="Lead not found")
+    if offer.employee_id:
+        if not get_ai_employee_by_id(int(offer.employee_id), account_id=account_id):
+            raise HTTPException(status_code=404, detail="Employee not found")
+        return int(offer.employee_id)
+    live = [e for e in get_all_ai_employees(account_id=account_id) if e.get("status") == "live"]
+    if not live:
+        raise HTTPException(status_code=400, detail="Make one of your AI employees live (or choose one) before testing a call.")
+    return int(live[0]["id"])
+
+
+def _own_session(session_id: str, request: Request) -> BaseCallSession:
+    """A browser session, only for the company that started it."""
+    session = _get_session(session_id)
+    user = get_optional_user(request)
+    owner = getattr(session, "account_id", None)
+    if user and owner is not None and int(user["account_id"]) != int(owner):
+        raise HTTPException(status_code=404, detail="Voice session not found or expired.")
+    return session
+
+
 @router.post("/api/voice/offer")
-async def voice_offer(offer: VoiceOffer):
+async def voice_offer(offer: VoiceOffer, request: Request):
     if VOICE_ENGINE != "pipecat":
         raise HTTPException(status_code=409, detail="Real-time voice engine is disabled (VOICE_ENGINE=classic).")
+    user = get_optional_user(request)  # production: a signed-in user is required (401)
+    employee_id = _web_test_target(user, offer)
+    allowance = usage.use(user, "voice_test")
 
     _prune_sessions()
     created: Dict[str, Any] = {}
 
     async def on_connection(connection: SmallWebRTCConnection):
         session = WebCallSession(connection, lead_id=offer.lead_id, language=offer.lang, wait_ms=offer.wait_ms,
-                                 employee_id=offer.employee_id)
+                                 employee_id=employee_id)
+        session.account_id = int(user["account_id"]) if user else None
+        if allowance.get("trial"):  # trial accounts: short test calls
+            session.max_call_secs = min(session.max_call_secs, int(allowance["max_seconds"]))
         _sessions[session.session_id] = session
         _session_created[session.session_id] = time.time()
         created["session"] = session
@@ -147,7 +184,8 @@ async def voice_offer(offer: VoiceOffer):
 
 
 @router.patch("/api/voice/offer")
-async def voice_ice_candidates(patch: IcePatch):
+async def voice_ice_candidates(patch: IcePatch, request: Request):
+    get_optional_user(request)
     await _webrtc_handler.handle_patch_request(
         SmallWebRTCPatchRequest(
             pc_id=patch.pc_id,
@@ -158,20 +196,20 @@ async def voice_ice_candidates(patch: IcePatch):
 
 
 @router.post("/api/voice/sessions/{session_id}/text")
-async def voice_text_input(session_id: str, payload: Dict[str, Any]):
-    await _get_session(session_id).handle_text_input(str(payload.get("text", "")))
+async def voice_text_input(session_id: str, payload: Dict[str, Any], request: Request):
+    await _own_session(session_id, request).handle_text_input(str(payload.get("text", "")))
     return {"success": True}
 
 
 @router.post("/api/voice/sessions/{session_id}/hangup")
-async def voice_hangup(session_id: str):
-    await _get_session(session_id).hangup()
+async def voice_hangup(session_id: str, request: Request):
+    await _own_session(session_id, request).hangup()
     return {"success": True}
 
 
 @router.get("/api/voice/sessions/{session_id}/summary")
-async def voice_summary(session_id: str, wait_seconds: int = 25):
-    session = _get_session(session_id)
+async def voice_summary(session_id: str, request: Request, wait_seconds: int = 25):
+    session = _own_session(session_id, request)
     try:
         await asyncio.wait_for(session.done.wait(), timeout=max(1, min(wait_seconds, 60)))
     except asyncio.TimeoutError:
@@ -210,6 +248,10 @@ async def exotel_voice_status(request: Request):
 async def exotel_voice_stream(websocket: WebSocket):
     """Exotel Voicebot applet stream: one phone call on the real-time engine."""
     await websocket.accept()
+    if not webhook_auth.allowed(dict(websocket.query_params)):  # 2 Dec: was open to anyone
+        logger.warning("Exotel stream rejected: wrong or missing key")
+        await websocket.close(code=1008)
+        return
     try:
         transport_type, call_data = await asyncio.wait_for(parse_telephony_websocket(websocket), timeout=10)
     except Exception as e:

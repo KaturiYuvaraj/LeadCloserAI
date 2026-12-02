@@ -127,7 +127,13 @@ async def serve_crm(request: Request):
     if not is_platform_admin(current_user):  # the platform's own provider accounts are for the platform owner only
         vobiz_caller_id, sarvam_key_masked, vobiz_auth_id_masked = "", "Managed by GeniusBot", "Managed by GeniusBot"
 
+    from routers.approvals import account_state, MONTHLY_CALLS, LEAD_SOURCES
+    from services import mailer
     return templates.TemplateResponse(request, "crm.html", {
+        "account_state": account_state(account_id),
+        "is_platform_admin": is_platform_admin(current_user),
+        "approval_options": {"monthly": MONTHLY_CALLS, "sources": LEAD_SOURCES},
+        "needs_email_verified": mailer.configured(),
         "profile": profile,
         "leads": leads,
         "calls": calls,
