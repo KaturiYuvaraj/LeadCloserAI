@@ -332,6 +332,39 @@ INBOUND_GREETING_KNOWN = {
     "kn-IN": "ನಮಸ್ಕಾರ {name}! ಮತ್ತೆ ಕರೆ ಮಾಡಿದ್ದಕ್ಕೆ ಧನ್ಯವಾದಗಳು. ನಾನು ನಿಮಗೆ ಹೇಗೆ ಸಹಾಯ ಮಾಡಲಿ?",
     "ml-IN": "നമസ്കാരം {name}! വീണ്ടും വിളിച്ചതിന് നന്ദി. ഞാൻ നിങ്ങളെ എങ്ങനെ സഹായിക്കണം?",
 }
+# Other companies' AI employees (step 4, 2 Dec): when the employee has no greeting in the call's language.
+# {agent} / {company} are filled in; no S P Associates website pitch.
+CUSTOMER_GREETING = {
+    "te-IN": "నమస్కారం అండి! నేను {company} నుండి {agent} మాట్లాడుతున్నాను. ఒక్క నిమిషం మాట్లాడవచ్చా అండి?",
+    "hi-IN": "नमस्ते! मैं {company} से {agent} बात कर रही हूँ। क्या आपसे एक मिनट बात कर सकती हूँ?",
+    "en-IN": "Hello! This is {agent} from {company}. Is this a good time to talk for a minute?",
+    "ta-IN": "வணக்கம்! நான் {company}-லிருந்து {agent} பேசுகிறேன். ஒரு நிமிடம் பேசலாமா?",
+    "kn-IN": "ನಮಸ್ಕಾರ! ನಾನು {company} ಇಂದ {agent} ಮಾತನಾಡುತ್ತಿದ್ದೇನೆ. ಒಂದು ನಿಮಿಷ ಮಾತನಾಡಬಹುದೇ?",
+    "ml-IN": "നമസ്കാരം! ഞാൻ {company}-ൽ നിന്ന് {agent} ആണ് സംസാരിക്കുന്നത്. ഒരു മിനിറ്റ് സംസാരിക്കാമോ?",
+}
+_SHREYA_NAMES = ("Shreya", "ஸ்ரேயா", "ಶ್ರೇಯಾ", "ശ്രേയയാണ്", "ശ്രേയ")
+_SHREYA_LINE = ('  * You are Shreya, a woman, from S P Associates: that is your name on this call. '
+                'In Hindi use feminine forms ("कर रही हूँ").')
+
+
+def customer_rules(rules: str, agent: str, company: str) -> str:
+    """VOICE_RULES for another company's AI employee: its own name, no S P Associates website pitch or office."""
+    agent, company = (x.replace("{", "(").replace("}", ")") for x in (agent, company))  # the rules are .format()ted after
+    rules = rules.replace(_SHREYA_LINE, f'  * You are {agent}, a woman, from {company}: that is your name on this call. '
+                                        'In Hindi use feminine forms ("कर रही हूँ").')
+    start = rules.find("WHY GO DIGITAL (your main pitch")
+    end = rules.find("CONTACT DETAILS (name and WhatsApp)")
+    if start != -1 and end != -1:
+        rules = rules[:start] + ("WHEN THEY ARE UNSURE\n- Give one short, true benefit for their situation, taken only from "
+                                 "the company information, then ask one easy question. Be positive and respectful, never "
+                                 "pushy.\n\n") + rules[end:]
+    rules = rules.replace("make one short WHY GO DIGITAL point for their kind of business",
+                          "give one short, true benefit from the company information")
+    rules = rules.replace('"Where are you?" → you speak from our Madhapur office team.',
+                          f'"Where are you?" → you speak from the {company} team.')
+    return rules
+
+
 INBOUND_NAME_PREFIX = "Inbound caller "  # placeholder name of a lead created from an unknown caller
 
 
@@ -467,7 +500,8 @@ def whatsapp_note() -> str:
             "details on WhatsApp shortly, and still add [SEND_WHATSAPP: ...] so the team sees the request.")
 
 
-def live_rules(lead: Optional[Dict[str, Any]], direction: str, now_utc: Optional[datetime] = None) -> str:
+def live_rules(lead: Optional[Dict[str, Any]], direction: str, now_utc: Optional[datetime] = None,
+               account_id: Optional[int] = None, agent: str = "Shreya") -> str:
     now_ist = (now_utc or datetime.now(timezone.utc)).astimezone(IST)
     lead_name = (lead or {}).get("name") or "the customer"
     if direction == "in" and (not lead or is_placeholder_name(lead.get("name"))):
@@ -480,9 +514,13 @@ def live_rules(lead: Optional[Dict[str, Any]], direction: str, now_utc: Optional
     else:
         who = (f"You called {lead_name}. If you are not sure it is {lead_name}, confirm politely once "
                f"before discussing details.")
-    company = get_company_profile().get("agency_name", "S P Associates Software Company")
-    return VOICE_RULES.format(now=now_ist.strftime("%A %d %B %Y, %H:%M"), calendar=calendar_hint(now_ist),
-                              whatsapp_note=whatsapp_note(), who=who, lead_name=lead_name, company=company)
+    from services import business_profile
+    platform = business_profile.is_platform(account_id)
+    company = get_company_profile(**({} if platform else {"account_id": account_id})).get(
+        "agency_name", "S P Associates Software Company")
+    rules = VOICE_RULES if platform else customer_rules(VOICE_RULES, agent, company)
+    return rules.format(now=now_ist.strftime("%A %d %B %Y, %H:%M"), calendar=calendar_hint(now_ist),
+                        whatsapp_note=whatsapp_note(), who=who, lead_name=lead_name, company=company)
 
 
 class ReplyTap(FrameProcessor):
@@ -595,6 +633,12 @@ class BaseCallSession:
         self.lead = lead
         self.lead_id = lead.get("id") if lead else None
         self.employee = resolve_employee(employee_id)
+        # step 4: the company this call speaks for (its employee's company; the platform when there is none)
+        from core.auth import PLATFORM_ACCOUNT_ID
+        from services import business_profile
+        self.account_id = int((self.employee or {}).get("account_id") or PLATFORM_ACCOUNT_ID)
+        self.agent_name = ("Shreya" if business_profile.is_platform(self.account_id)
+                           else business_profile.agent_name(self.employee))
         employee_language = (self.employee or {}).get("language")
         preferred = language or (lead or {}).get("preferred_language") or employee_language or "te-IN"
         self.language = preferred if preferred in VOICES else "te-IN"
@@ -727,7 +771,8 @@ class BaseCallSession:
             self.state.price_asked = True
             if not self._price_guide_sent:  # the full price guide, once: it stays in the conversation after
                 self._price_guide_sent = True
-                price_guide = price_guide_hint()
+                from services import business_profile
+                price_guide = business_profile.price_guide_for_ai(getattr(self, "account_id", None))
         parts = [caller_hints(text, said_no_before), no_hint, self.repeat_hint(), self.knowledge.relevant(text),
                  self.state.summary(), price_guide]
         return " ".join(p for p in parts if p) or None
@@ -846,25 +891,36 @@ class BaseCallSession:
     async def _build_prompt_and_greeting(self) -> tuple[str, str]:
         unknown_caller = self.direction == "in" and (not self.lead or is_placeholder_name(self.lead.get("name")))
         # Shreya 2.0: master + business + memory + employee + knowledge + runtime (voice_agent/shreya_prompt.py)
-        company = get_company_profile().get("agency_name", "S P Associates Software Company")
+        from services import business_profile
+        account_id = getattr(self, "account_id", None)
+        platform = business_profile.is_platform(account_id)
+        agent = getattr(self, "agent_name", "Shreya")
+        company = get_company_profile(**({} if platform else {"account_id": account_id})).get(
+            "agency_name", "S P Associates Software Company")
         system_prompt = build_voice_prompt(
-            None if unknown_caller else self.lead, live_rules(self.lead, self.direction),
+            None if unknown_caller else self.lead,
+            live_rules(self.lead, self.direction, account_id=account_id, agent=agent),
             employee_section=employee_prompt(self.employee), knowledge_section=self.knowledge.prompt_section(),
-            company=company,
+            company=company, account_id=account_id, agent=agent,
         )
         employee_greeting = (self.employee or {}).get("greeting") or ""
         if self.direction == "in":
-            company = "S P Associates"
+            spoken_company = "S P Associates" if platform else company
             if unknown_caller:
                 template = INBOUND_GREETING.get(self.language, INBOUND_GREETING["en-IN"])
             else:
                 template = INBOUND_GREETING_KNOWN.get(self.language, INBOUND_GREETING_KNOWN["en-IN"])
-            greeting = template.format(company=company, name=(self.lead or {}).get("name") or "")
+            greeting = template.format(company=spoken_company, name=(self.lead or {}).get("name") or "")
+            if not platform:
+                for shreya in _SHREYA_NAMES:
+                    greeting = greeting.replace(shreya, agent)
         elif employee_greeting and (self.employee or {}).get("language") == self.language:
             name = (self.lead or {}).get("name") or ""
             greeting = employee_greeting.replace("{name}", name).replace("{lead_name}", name)
-        else:
+        elif platform:
             greeting = AGENT_GREETING.get(self.language, AGENT_GREETING["en-IN"])
+        else:
+            greeting = CUSTOMER_GREETING.get(self.language, CUSTOMER_GREETING["en-IN"]).format(agent=agent, company=company)
         return system_prompt, greeting
 
     # ------------------------------------------------------------------ controls

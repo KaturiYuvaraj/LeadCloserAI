@@ -38,7 +38,10 @@ def setup(monkeypatch):
     yield mails
 
 
-def company(name="Sai Real Estate"):
+PROFILE = {"about": "We sell flats in Kompally.", "offerings": "2 BHK flats, 3 BHK flats", "call_goal": "book a site visit"}
+
+
+def company(name="Sai Real Estate", profile=True):
     """A new customer, signed in (its cookies are on the returned client)."""
     c = TestClient(app, raise_server_exceptions=False)
     email = f"owner-{uuid.uuid4().hex[:8]}@example.com"
@@ -53,6 +56,8 @@ def company(name="Sai Real Estate"):
     finally:
         s.close()
     c.email = email
+    if profile:  # step 4: approval needs the business profile's essentials
+        assert c.put("/api/business-profile", json=PROFILE).status_code == 200
     return c
 
 
@@ -338,3 +343,9 @@ def test_customers_link_is_only_in_the_owners_menu():
 def test_trial_banner_offers_request_approval():
     html = company().get("/crm").text
     assert "Request approval" in html and 'id="gbApprovalForm"' in html
+
+
+def test_request_approval_needs_the_business_profile_first():
+    c = company(profile=False)
+    r = c.post("/api/account/request-approval", json=KYC)
+    assert r.status_code == 400 and "business profile" in r.json()["detail"]

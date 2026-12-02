@@ -101,6 +101,11 @@ async def api_request_approval(payload: Dict[str, Any], user: Dict[str, Any] = D
         raise HTTPException(status_code=400, detail="Please tell us in a sentence or two what your calls are about.")
     if payload.get("accept_rules") is not True:
         raise HTTPException(status_code=400, detail="Please confirm you'll follow the calling rules (TRAI / DND).")
+    from services import business_profile
+    missing = business_profile.completeness(business_profile.get(int(user["account_id"])))["essentials_missing"]
+    if missing:  # step 4: we approve what the AI will say, so the profile must say it
+        raise HTTPException(status_code=400, detail="First fill in your business profile on 'Train Employees': "
+                                                    + ", ".join(m.lower() for m in missing) + ".")
 
     s = SessionLocal()
     try:
@@ -208,9 +213,16 @@ async def api_customer(account_id: int, _: Dict[str, Any] = Depends(require_plat
             "balance": float(a.balance_inr or 0), "kyc": a.kyc or {}, "users": users, "employees": employees,
             "leads": s.query(func.count(Lead.id)).filter(Lead.account_id == a.id).scalar() or 0,
             "calls": s.query(func.count(Call.id)).filter(Call.account_id == a.id).scalar() or 0,
-            "trial_today": usage.trial_summary(a.id), "history": history}}
+            "trial_today": usage.trial_summary(a.id), "history": history,
+            "profile": _profile(a.id)}}
     finally:
         s.close()
+
+
+def _profile(account_id: int) -> Dict[str, Any]:
+    from services import business_profile
+    p = business_profile.get(account_id)
+    return {**p, "completeness": business_profile.completeness(p)}
 
 
 @router.post("/api/platform/customers/{account_id}/status")

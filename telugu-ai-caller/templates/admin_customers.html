@@ -75,6 +75,8 @@
     .btn:disabled { opacity: .55; cursor: default; }
     .msg { margin-top: 8px; font-size: 0.85rem; min-height: 1.2em; }
     .hist li { margin-bottom: 4px; }
+    dd.pre { white-space: pre-wrap; }
+    ul.faqs { margin: 0; padding-left: 18px; } ul.faqs li { margin-bottom: 6px; }
     @media (max-width: 860px) {
       thead { display: none; }
       table, tbody, tr, td { display: block; width: 100%; }
@@ -162,6 +164,18 @@
         </tr>`).join("") : `<tr><td colspan="5" class="empty">No customers ${current ? "in " + esc(LABEL[current].toLowerCase()) : "yet"}.</td></tr>`;
     }
 
+    function profileHtml(p) {
+      if (!p) return "";
+      const row = (label, v) => v ? `<dt>${label}</dt><dd class="pre">${esc(v)}</dd>` : "";
+      const faqs = (p.faqs || []).map((f) => `<li><strong>${esc(f.q)}</strong><br>${esc(f.a)}</li>`).join("");
+      return `<div class="sec"><h3>What their AI says (business profile ${p.completeness.percent}% complete)</h3>
+        ${p.completeness.essentials_missing.length ? `<div class="notice n-warn">Missing: ${esc(p.completeness.essentials_missing.join(", "))}</div>` : ""}
+        <dl>${row("About", p.about)}${row("Products / services", p.offerings)}${row("Call goal", p.call_goal)}${row("Prices", p.prices)}
+          ${row("Offers", p.offers)}${row("Never say", p.never_say)}${row("Contact", [p.phone, p.whatsapp, p.email, p.website].filter(Boolean).join(" · "))}
+          ${row("Hours", p.hours)}</dl>
+        ${faqs ? `<h3 style="margin-top:10px">Questions &amp; answers</h3><ul class="faqs">${faqs}</ul>` : ""}</div>`;
+    }
+
     async function openCustomer(id) {
       openId = id;
       document.getElementById("dMsg").textContent = "";
@@ -195,6 +209,7 @@
           ${trial && c.status !== "approved" ? `<dt>Trial use today</dt><dd>${trial}</dd>` : ""}
         </dl></div>
         <div class="sec"><h3>Approval details</h3>${kyc}</div>
+        ${profileHtml(c.profile)}
         <div class="sec"><h3>People</h3><dl>${c.users.map((u) => `<dt>${esc(u.role)}</dt><dd>${esc(u.name || "—")} · ${esc(u.email)}
           ${u.email_verified ? '<span class="ok">✓ verified</span>' : '<span class="warn">not verified</span>'}${u.google ? " · Google" : ""}${u.phone ? " · " + esc(u.phone) : ""}</dd>`).join("")}</dl></div>
         ${c.employees.length ? `<div class="sec"><h3>AI employees</h3><div class="muted">${c.employees.map((e) => esc(e.name) + " (" + esc(e.status) + ")").join(", ")}</div></div>` : ""}

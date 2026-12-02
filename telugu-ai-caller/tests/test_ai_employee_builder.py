@@ -65,10 +65,23 @@ class AiEmployeeBuilderTests(unittest.TestCase):
         self.assertEqual(create_resp.status_code, 200)
         emp_id = create_resp.json()["employee_id"]
 
-        # Attempt to activate without approval -> must return HTTP 400
-        act_resp = self.client.post(f"/api/employees/{emp_id}/activate")
-        self.assertEqual(act_resp.status_code, 400)
-        self.assertIn("must be reviewed and approved", act_resp.json()["detail"])
+        # A team member can't switch on a draft (2 Dec: the company's owner or admin reviews its own employees;
+        # making one live is that review, so the "Create AI employee" form can make her live at once)
+        import uuid
+        from core.auth import create_access_token
+        from core.db import SessionLocal
+        from models import User
+        db = SessionLocal()
+        try:
+            m = User(account_id=1, email=f"member-{uuid.uuid4().hex[:6]}@example.com", password_hash="x", role="member")
+            db.add(m)
+            db.commit()
+            member_id = m.id
+        finally:
+            db.close()
+        member = {"Authorization": "Bearer " + create_access_token(user_id=member_id, account_id=1, email="m@x.in", role="member")}
+        act_resp = TestClient(app, headers=member).post(f"/api/employees/{emp_id}/activate")
+        self.assertEqual(act_resp.status_code, 403)
 
         # Approve employee
         app_resp = self.client.post(f"/api/employees/{emp_id}/approve")

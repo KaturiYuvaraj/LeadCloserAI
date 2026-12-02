@@ -3303,7 +3303,7 @@ input[type="checkbox"] {
 
 </style>
   <link rel="stylesheet" href="/static/css/calling-station.css?v=1.6">
-  <link rel="stylesheet" href="/static/css/geniusbot-dashboard.css?v=1.2">
+  <link rel="stylesheet" href="/static/css/geniusbot-dashboard.css?v=1.3">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Telugu:wght@400;600;700&family=Noto+Sans+Tamil:wght@400;600;700&family=Noto+Sans+Kannada:wght@400;600;700&family=Noto+Sans+Malayalam:wght@400;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -4970,7 +4970,7 @@ input[type="checkbox"] {
               <form id="crmCompanyProfileForm" onsubmit="event.preventDefault(); window.saveCompanyProfile();">
                 <div class="form-group" style="margin-bottom: 14px;">
                   <label style="font-size: 0.78rem; font-weight: 700; color: #334155; display: block; margin-bottom: 5px;">Company / Agency Name</label>
-                  <input type="text" id="settingAgencyName" class="crm-input" value="S P Associates Software Company" style="width: 100%; height: 38px; border: 1px solid #cbd5e1; border-radius: 8px; padding: 0 12px; font-size: 0.85rem;" />
+                  <input type="text" id="settingAgencyName" class="crm-input" value="{{ profile.company_name if profile else '' }}" style="width: 100%; height: 38px; border: 1px solid #cbd5e1; border-radius: 8px; padding: 0 12px; font-size: 0.85rem;" />
                 </div>
                 <div class="form-group" style="margin-bottom: 14px;">
                   <label style="font-size: 0.78rem; font-weight: 700; color: #334155; display: block; margin-bottom: 5px;">Primary Language</label>
@@ -5193,60 +5193,40 @@ input[type="checkbox"] {
         <!-- VIEW: + NEW AI EMPLOYEE WIZARD                                -->
         <!-- ============================================================= -->
         <div class="crm-view-section" id="crmViewNewEmployee" style="display: none;">
-          <div style="margin-bottom: 20px;">
-            <h2 style="font-size: 1.25rem; font-weight: 800; color: #0f172a; margin: 0;">Create &amp; Deploy New AI Employee</h2>
-            <span style="font-size: 0.78rem; color: #64748b;">Configure multilingual voice persona, sales objectives, and conversational guidelines</span>
-          </div>
-
-          <div class="crm-panel-card" style="max-width: 800px; padding: 28px;">
-            <form id="newEmployeeWizardForm" onsubmit="event.preventDefault(); window.deployNewEmployee();">
-              <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px;">
-                <div class="form-group">
-                  <label style="font-size: 0.78rem; font-weight: 700; color: #334155; display: block; margin-bottom: 5px;">Employee Name</label>
-                  <input type="text" id="wizEmpName" placeholder="e.g. Ananya Rao" required style="width: 100%; height: 38px; border: 1px solid #cbd5e1; border-radius: 8px; padding: 0 12px; font-size: 0.85rem;" />
-                </div>
-                <div class="form-group">
-                  <label style="font-size: 0.78rem; font-weight: 700; color: #334155; display: block; margin-bottom: 5px;">Role / Title</label>
-                  <input type="text" id="wizEmpRole" placeholder="e.g. Senior SaaS Outbound Closer" required style="width: 100%; height: 38px; border: 1px solid #cbd5e1; border-radius: 8px; padding: 0 12px; font-size: 0.85rem;" />
-                </div>
+          <!-- New AI employee (step 4, 2 Dec): the old form never sent a greeting, so every save was refused -->
+          <div class="gb-train">
+            <div class="gb-train-head">
+              <div>
+                <h2>Create an AI employee</h2>
+                <p>Give her a name, a language and a job. She learns about your business from <a href="#" onclick="window.switchCrmView('trainEmployees'); return false;">Train Employees</a>.</p>
               </div>
-
-              <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px;">
-                <div class="form-group">
-                  <label style="font-size: 0.78rem; font-weight: 700; color: #334155; display: block; margin-bottom: 5px;">Primary Language</label>
-                  <select id="wizEmpLanguage" style="width: 100%; height: 38px; border: 1px solid #cbd5e1; border-radius: 8px; padding: 0 12px; font-size: 0.85rem;">
-                    <option value="te-IN">Telugu (తెలుగు • te-IN)</option>
-                    <option value="hi-IN">Hindi (हिन्दी • hi-IN)</option>
-                    <option value="en-IN" selected>Indian English (en-IN)</option>
-                  </select>
-                </div>
-                <div class="form-group">
-                  <label style="font-size: 0.78rem; font-weight: 700; color: #334155; display: block; margin-bottom: 5px;">Sarvam Voice Model</label>
-                  <select id="wizEmpVoice" style="width: 100%; height: 38px; border: 1px solid #cbd5e1; border-radius: 8px; padding: 0 12px; font-size: 0.85rem;">
-                    <option value="ananya" selected>Ananya (Warm, Professional closer)</option>
-                    <option value="aditya">Aditya (Direct, High-energy qualifier)</option>
-                    <option value="priya">Priya (Conversational Telugu/Hindi natural)</option>
-                  </select>
-                </div>
+            </div>
+            <form id="gbNewEmpForm" class="gb-train-card" novalidate>
+              <div class="gb-train-grid">
+                <label>Name<input id="neName" maxlength="60" placeholder="e.g. Ananya" autocomplete="off"></label>
+                <label>Job title<input id="neRole" maxlength="120" placeholder="e.g. Sales Executive"></label>
+                <label>Language of the calls
+                  <select id="neLanguage">
+                    <option value="te-IN" selected>Telugu</option>
+                    <option value="hi-IN">Hindi</option>
+                    <option value="en-IN">English (India)</option>
+                    <option value="ta-IN">Tamil</option>
+                    <option value="kn-IN">Kannada</option>
+                    <option value="ml-IN">Malayalam</option>
+                  </select></label>
+                <label>Voice<input value="Natural female voice for the language" disabled></label>
               </div>
-
-              <div class="form-group" style="margin-bottom: 16px;">
-                <label style="font-size: 0.78rem; font-weight: 700; color: #334155; display: block; margin-bottom: 5px;">Opening Pitch Hook</label>
-                <textarea id="wizEmpPitch" rows="3" placeholder="Hello! I'm calling from S P Associates regarding your business expansion..." style="width: 100%; border: 1px solid #cbd5e1; border-radius: 8px; padding: 8px 12px; font-size: 0.85rem; font-family: inherit;"></textarea>
-              </div>
-
-              <div class="form-group" style="margin-bottom: 20px;">
-                <label style="font-size: 0.78rem; font-weight: 700; color: #334155; display: block; margin-bottom: 5px;">Objection Handling Instructions</label>
-                <textarea id="wizEmpInstructions" rows="3" placeholder="If lead mentions budget constraints, offer our flexible starter package. If lead asks about timeline, guarantee 48-hour onboarding." style="width: 100%; border: 1px solid #cbd5e1; border-radius: 8px; padding: 8px 12px; font-size: 0.85rem; font-family: inherit;"></textarea>
-              </div>
-
-              <div style="display: flex; gap: 12px; align-items: center;">
-                <button type="submit" class="crm-btn-purple" style="padding: 10px 24px; font-size: 0.84rem; cursor: pointer;">
-                  Deploy AI Employee 🚀
-                </button>
-                <button type="button" class="crm-btn-ghost" onclick="window.switchCrmView('employees')" style="cursor: pointer;">
-                  Cancel
-                </button>
+              <label>What is her job on each call?
+                <input id="neGoal" maxlength="600" placeholder="e.g. Call people who enquired, understand what they need and book a free site visit"></label>
+              <label>Opening line <small>optional: leave empty for a natural greeting with her name and your business name</small>
+                <textarea id="neGreeting" rows="2" maxlength="400" placeholder="e.g. నమస్కారం అండి! నేను {{ profile.company_name if profile else 'your business' }} నుండి Ananya మాట్లాడుతున్నాను. ఒక్క నిమిషం మాట్లాడవచ్చా?"></textarea></label>
+              <label>How should she talk and what should she do? <small>optional</small>
+                <textarea id="neInstructions" rows="4" maxlength="6000" placeholder="e.g. Be polite and short. Ask which area they live in and their budget. If they are busy, offer a callback."></textarea></label>
+              <label class="gb-approval-check"><input type="checkbox" id="neLive" checked><span>Make her my live AI employee now (she answers browser test calls)</span></label>
+              <div class="gb-approval-err" id="neErr" role="alert"></div>
+              <div class="gb-train-actions">
+                <button type="button" class="gb-btn-light" onclick="window.switchCrmView('employees')">Cancel</button>
+                <button type="submit" id="neSave" class="gb-btn-primary">Create AI employee</button>
               </div>
             </form>
           </div>
@@ -5269,7 +5249,7 @@ input[type="checkbox"] {
                 <label style="font-size: 0.76rem; font-weight: 700; color: #334155; display: block; margin-bottom: 5px;">AI Employee</label>
                 <select id="sandboxEmpSelect" style="width: 100%; height: 38px; border: 1px solid #cbd5e1; border-radius: 8px; padding: 0 10px; font-size: 0.84rem;">
                   {% for emp in employees %}
-                  <option value="{{ emp.id }}">{{ emp.name }} ({{ emp.language }})</option>
+                  <option value="{{ emp.id }}" {{ 'selected' if emp.status == 'live' }}>{{ emp.name }}{{ ' (live)' if emp.status == 'live' }}</option>
                   {% endfor %}
                 </select>
               </div>
@@ -5283,12 +5263,12 @@ input[type="checkbox"] {
                   Ready to test
                 </div>
                 <div style="font-size: 0.72rem; color: #94a3b8; margin-top: 2px;">
-                  Click to start trilingual voice call
+                  Allow the microphone, then talk as if you were the customer
                 </div>
               </div>
 
               <div style="background: #f8fafc; border: 1px solid #f1f5f9; border-radius: 10px; padding: 12px; font-size: 0.74rem; color: #64748b; line-height: 1.45;">
-                💡 <strong>Voice Latency:</strong> Powered by Sarvam AI streaming STT and TTS with barge-in interruption detection.
+                💡 Your AI employee answers from your business profile (<a href="#" onclick="window.switchCrmView('trainEmployees'); return false;">Train Employees</a>).{% if account_state and account_state.status != 'approved' and not is_platform_admin %} Trial: up to {{ (account_state.trial.voice_test.limit if account_state.trial and account_state.trial.voice_test else 5) }} test calls a day, 3 minutes each.{% endif %}
               </div>
             </div>
 
@@ -5338,7 +5318,7 @@ input[type="checkbox"] {
               </div>
               <div class="form-group" style="margin-bottom: 12px;">
                 <label style="font-size: 0.76rem; font-weight: 700; color: #334155; display: block; margin-bottom: 4px;">Greeting Message</label>
-                <textarea rows="3" style="width: 100%; border: 1px solid #cbd5e1; border-radius: 8px; padding: 8px 10px; font-size: 0.82rem; font-family: inherit;">నమస్కారం! S P Associates కి స్వాగతం. మీ వ్యాపార అవసరాలకు మేము ఎలా సహాయపడగలం?</textarea>
+                <textarea rows="3" style="width: 100%; border: 1px solid #cbd5e1; border-radius: 8px; padding: 8px 10px; font-size: 0.82rem; font-family: inherit;">నమస్కారం! {{ profile.company_name if profile else '' }} కి స్వాగతం. మీ వ్యాపార అవసరాలకు మేము ఎలా సహాయపడగలం?</textarea>
               </div>
               <div class="form-group" style="margin-bottom: 14px;">
                 <label style="font-size: 0.76rem; font-weight: 700; color: #334155; display: block; margin-bottom: 4px;">Human Fallback Transfer Number</label>
@@ -5414,36 +5394,82 @@ input[type="checkbox"] {
         <!-- VIEW: TRAIN EMPLOYEES (KNOWLEDGE BASE)                        -->
         <!-- ============================================================= -->
         <div class="crm-view-section" id="crmViewTrainEmployees" style="display: none;">
-          <div style="margin-bottom: 20px;">
-            <h2 style="font-size: 1.25rem; font-weight: 800; color: #0f172a; margin: 0;">Train AI Employees · Knowledge Base &amp; FAQ Playbook</h2>
-            <span style="font-size: 0.78rem; color: #64748b;">Upload company brochures, pricing sheets, and objection handling instructions</span>
-          </div>
-
-          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px;">
-            <div class="crm-panel-card" style="padding: 24px;">
-              <h3 style="font-size: 1rem; font-weight: 800; color: #0f172a; margin: 0 0 14px 0;">Upload Knowledge Documents</h3>
-              <div style="border: 2px dashed #cbd5e1; border-radius: 12px; padding: 30px 20px; text-align: center; background: #f8fafc; cursor: pointer;" onclick="document.getElementById('kbFileInput').click()">
-                <div style="font-size: 28px; margin-bottom: 8px;">📄</div>
-                <div style="font-weight: 700; font-size: 0.86rem; color: #0f172a;">Click to upload PDF, DOCX or TXT</div>
-                <div style="font-size: 0.72rem; color: #64748b; margin-top: 4px;">Max file size: 25MB · Auto-chunked &amp; indexed</div>
-                <input type="file" id="kbFileInput" style="display: none;" onchange="alert('Knowledge document uploaded and indexed successfully!')" />
+          <!-- Train your AI employees (step 4, 2 Dec): the company's business profile, used on every call -->
+          {% set can_edit_profile = current_user and current_user.role in ("owner", "admin") %}
+          <div class="gb-train" id="gbTrain" data-can-edit="{{ 'yes' if can_edit_profile else 'no' }}">
+            <div class="gb-train-head">
+              <div>
+                <h2>Train your AI employees</h2>
+                <p>Everything your AI employees say about <strong>{{ profile.company_name if profile else 'your business' }}</strong> comes from here.
+                  They answer only from this information and never make up services or prices.</p>
               </div>
+              <button type="button" class="gb-btn-light" onclick="window.switchCrmView('talkEmployee')">🎙️ Test a call</button>
             </div>
 
-            <div class="crm-panel-card" style="padding: 24px;">
-              <h3 style="font-size: 1rem; font-weight: 800; color: #0f172a; margin: 0 0 14px 0;">Custom Objection Rules</h3>
-              <div class="form-group" style="margin-bottom: 12px;">
-                <label style="font-size: 0.76rem; font-weight: 700; color: #334155; display: block; margin-bottom: 4px;">When prospect raises objection:</label>
-                <input type="text" placeholder="e.g. Price is too high" style="width: 100%; height: 36px; border: 1px solid #cbd5e1; border-radius: 8px; padding: 0 10px; font-size: 0.82rem;" />
-              </div>
-              <div class="form-group" style="margin-bottom: 16px;">
-                <label style="font-size: 0.76rem; font-weight: 700; color: #334155; display: block; margin-bottom: 4px;">AI sales response:</label>
-                <textarea rows="3" placeholder="Explain that our platform reduces customer acquisition cost by 60% compared to traditional telecallers." style="width: 100%; border: 1px solid #cbd5e1; border-radius: 8px; padding: 8px 10px; font-size: 0.82rem; font-family: inherit;"></textarea>
-              </div>
-              <button class="crm-btn-purple" onclick="alert('Objection rule saved to knowledge base!')" style="font-size: 0.8rem; padding: 8px 16px;">
-                Save Objection Rule
-              </button>
+            <div class="gb-train-meter" id="gbTrainMeter">
+              <div class="gb-train-meter-top"><strong id="gbTrainPercent">Loading…</strong><span id="gbTrainMissing"></span></div>
+              <div class="gb-train-bar"><span id="gbTrainBar" style="width:0%"></span></div>
             </div>
+            {% if not can_edit_profile %}<div class="gb-train-note">Only your account owner or an admin can change this.</div>{% endif %}
+
+            <form id="gbTrainForm" novalidate>
+              <section class="gb-train-card">
+                <h3>1. About your business <em>needed</em></h3>
+                <label>What your business does
+                  <textarea name="about" rows="3" placeholder="e.g. We design and build home interiors in Hyderabad: modular kitchens, wardrobes and full homes, with 12 years of experience."></textarea></label>
+                <label>Products and services <small>one per line</small>
+                  <textarea name="offerings" rows="5" placeholder="Modular kitchens&#10;Wardrobes&#10;Full home interiors&#10;Free design consultation"></textarea></label>
+                <label>What should your AI employee agree with the customer at the end of the call?
+                  <input name="call_goal" placeholder="e.g. book a free site visit / book a demo / a callback from our team"></label>
+                <label>Current offers <small>optional</small>
+                  <textarea name="offers" rows="2" placeholder="e.g. 10% off modular kitchens booked this month"></textarea></label>
+              </section>
+
+              <section class="gb-train-card">
+                <h3>2. Prices</h3>
+                <p class="gb-train-hint">Write prices with ₹ and digits, one per line. Leave empty and your AI employee will say the team will share the price.</p>
+                <textarea name="prices" rows="5" placeholder="Modular kitchen: from ₹1,50,000&#10;Wardrobe: from ₹45,000 per unit&#10;Prices exclude GST"></textarea>
+              </section>
+
+              <section class="gb-train-card">
+                <h3>3. Contact details and hours</h3>
+                <div class="gb-train-grid">
+                  <label>Phone<input name="phone" placeholder="+91 98480 11223"></label>
+                  <label>WhatsApp<input name="whatsapp" placeholder="+91 98480 11223"></label>
+                  <label>Email<input name="email" placeholder="hello@yourbusiness.in"></label>
+                  <label>Website<input name="website" placeholder="yourbusiness.in"></label>
+                  <label>Address<input name="address" placeholder="Shop 4, Road No. 2, Banjara Hills"></label>
+                  <label>Working hours<input name="hours" placeholder="Mon–Sat, 10 AM to 7 PM"></label>
+                </div>
+              </section>
+
+              <section class="gb-train-card">
+                <h3>4. Questions and answers</h3>
+                <p class="gb-train-hint">What do customers ask, and what should your AI employee answer? Add objections too, like "The price is too high".</p>
+                <div id="gbFaqList" class="gb-faq-list"></div>
+                <button type="button" class="gb-btn-light" id="gbFaqAdd">+ Add a question</button>
+              </section>
+
+              <section class="gb-train-card">
+                <h3>5. Never say or promise</h3>
+                <textarea name="never_say" rows="2" placeholder="e.g. Never promise a delivery date. Never offer a discount."></textarea>
+              </section>
+
+              <section class="gb-train-card gb-train-docs">
+                <div>
+                  <h3>6. Brochures and documents</h3>
+                  <p class="gb-train-hint">Upload brochures, price sheets or FAQs (PDF, Word, Excel, text) to each AI employee: open <strong>My Employees</strong> and use <strong>Knowledge</strong>.</p>
+                </div>
+                <button type="button" class="gb-btn-light" onclick="window.switchCrmView('employees')">Open My Employees</button>
+              </section>
+
+              {% if can_edit_profile %}
+              <div class="gb-train-save">
+                <span id="gbTrainStatus" role="status"></span>
+                <button type="submit" id="gbTrainSave">Save profile</button>
+              </div>
+              {% endif %}
+            </form>
           </div>
         </div>
 
@@ -5914,7 +5940,7 @@ input[type="checkbox"] {
 
       <div class="form-group">
         <label>Company / Organization Name:</label>
-        <input type="text" id="checkoutCompanyName" placeholder="e.g. S P Associates / Retail App Corp" value="S P Associates Client" />
+        <input type="text" id="checkoutCompanyName" placeholder="e.g. S P Associates / Retail App Corp" value="{{ profile.company_name if profile else '' }}" />
       </div>
 
       <div class="form-group">
@@ -6177,7 +6203,7 @@ input[type="checkbox"] {
 
       <div class="form-group">
         <label>Meeting Title *</label>
-        <input type="text" id="calendarTitleInput" value="S P Associates ? Software Solution Architecture Demo" />
+        <input type="text" id="calendarTitleInput" value="{{ profile.company_name if profile else '' }} meeting" />
       </div>
 
       <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
@@ -6220,8 +6246,9 @@ input[type="checkbox"] {
   <!-- ================================================================= -->
   <script src="/api/voice/config.js"></script>
   <script src="/static/js/call_client.js"></script>
-  <script src="/static/js/pipecat_call_client.js?v=2.1"></script>
-  <script src="/static/js/app.js?v=5.9.1"></script>
+  <script src="/static/js/pipecat_call_client.js?v=2.2"></script>
+  <script src="/static/js/app.js?v=5.9.2"></script>
+  <script src="/static/js/geniusbot-train.js?v=1.0"></script>
   <script>
     // Initialize lead selection safely once DOMContentLoaded has finished
     document.addEventListener("DOMContentLoaded", function() {

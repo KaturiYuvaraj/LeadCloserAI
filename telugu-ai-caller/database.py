@@ -185,6 +185,7 @@ def _emp_to_dict(emp: Employee) -> Dict[str, Any]:
     vars_dict = emp.variables if isinstance(emp.variables, dict) else {}
     return {
         "id": emp.id,
+        "account_id": emp.account_id,
         "name": emp.name,
         "role": vars_dict.get("role", "Software Sales Specialist"),
         "description": vars_dict.get("description", ""),
@@ -233,7 +234,8 @@ def init_db():
             "accounts": [("business_type", "VARCHAR(64)"), ("contact_phone", "VARCHAR(32)"), ("city", "VARCHAR(128)"),
                          ("status", "VARCHAR(16) NOT NULL DEFAULT 'trial'"),
                          ("balance_inr", "NUMERIC(12, 2) NOT NULL DEFAULT 0"),
-                         ("kyc", "JSON"), ("status_note", "VARCHAR(500)"), ("status_changed_at", "DATETIME")],
+                         ("kyc", "JSON"), ("status_note", "VARCHAR(500)"), ("status_changed_at", "DATETIME"),
+                         ("profile", "JSON")],
             "users": [("full_name", "VARCHAR(255)"), ("phone", "VARCHAR(32)"),
                       ("email_verified", "BOOLEAN NOT NULL DEFAULT 0"), ("google_sub", "VARCHAR(64)")],
         }
@@ -1403,6 +1405,24 @@ def get_company_profile(account_id: int = 1) -> Dict[str, Any]:
             }
 
         default_services = json.dumps(SERVICES, ensure_ascii=False)
+        from core.auth import PLATFORM_ACCOUNT_ID
+        if account.id != PLATFORM_ACCOUNT_ID:
+            # other companies: their own profile, never S P Associates' tagline, services and pitch (step 4)
+            from services import business_profile
+            own = business_profile.get(account.id)
+            return {
+                "id": account.id, "agency_name": account.name, "company_name": account.name,
+                "balance": float(getattr(account, "balance_inr", 0) or 0),
+                "rate_per_min": float(account.rate_per_min or 5),
+                "business_type": account.business_type, "contact_phone": account.contact_phone,
+                "status": account.status, "tagline": own.get("about", "")[:160],
+                "services_offered": json.dumps([l.strip() for l in own.get("offerings", "").splitlines() if l.strip()],
+                                               ensure_ascii=False),
+                "pricing_details": "Exact prices are in the PRICE LIST below",
+                "sales_pitch": own.get("about", ""),
+                "preferred_language": account.default_language or "te-IN",
+                "tts_voice": "kavitha_te_conversation",
+            }
 
         default_pitch = (
             "మేము సరికొత్త ఆర్టిఫిషియల్ ఇంటెలిజెన్స్ (AI), మొబైల్ యాప్స్ మరియు వెబ్‌సైట్లతో "

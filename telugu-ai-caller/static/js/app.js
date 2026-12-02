@@ -1770,6 +1770,7 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   };
 
+  const escapeCard = (v) => String(v == null ? "" : v).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   window.loadEmployeesView = async () => {
     const grid = document.getElementById("crmEmployeesGrid");
     if (!grid) return;
@@ -1780,7 +1781,7 @@ document.addEventListener("DOMContentLoaded", () => {
       const active = data.active_employee || null;
 
       if (emps.length === 0) {
-        grid.innerHTML = '<div style="color: #64748b; font-size: 0.85rem;">No AI employees configured yet.</div>';
+        grid.innerHTML = '<div style="color: #64748b; font-size: 0.85rem;">No AI employees yet. Use <strong>Create AI Employee</strong> to add your first one.</div>';
         return;
       }
 
@@ -1790,25 +1791,24 @@ document.addEventListener("DOMContentLoaded", () => {
           <div class="crm-employee-card ${isActive ? 'active-closer' : 'inactive-closer'}">
             <div class="crm-employee-header">
               <div>
-                <h3 class="crm-employee-name">${e.name}</h3>
-                <span class="crm-employee-role">${e.role || 'Sales Closer'}</span>
+                <h3 class="crm-employee-name">${escapeCard(e.name)}</h3>
+                <span class="crm-employee-role">${escapeCard(e.role || 'Sales Executive')}</span>
               </div>
               <span class="crm-badge ${isActive ? 'live' : 'draft'}">
-                ${isActive ? 'ACTIVE CLOSER' : 'READY'}
+                ${isActive ? 'LIVE' : (e.status === 'draft' ? 'DRAFT' : 'READY')}
               </span>
             </div>
             <p class="crm-employee-desc">
-              ${e.description || e.system_prompt || 'Trained on product qualification, live script adaptation, and deal closing.'}
+              ${escapeCard(e.calling_objective || e.description || e.greeting || 'No job description yet.')}
             </p>
             <div class="crm-employee-tags">
-              <span class="crm-employee-tag">🌐 ${e.language || 'te-IN'}</span>
-              <span class="crm-employee-tag">🎙️ ${e.voice_speaker || 'kavitha_te_conversation'}</span>
-              <span class="crm-employee-tag">⚡ Sarvam AI</span>
+              <span class="crm-employee-tag">🌐 ${escapeCard(({"te-IN": "Telugu", "hi-IN": "Hindi", "en-IN": "English", "ta-IN": "Tamil", "kn-IN": "Kannada", "ml-IN": "Malayalam"})[e.language] || e.language || 'Telugu')}</span>
+              <span class="crm-employee-tag">🎙️ Female voice</span>
             </div>
             <div class="crm-employee-actions">
               ${!isActive 
-                ? `<button class="crm-btn-orange" onclick="window.activateEmployee(${e.id})">Set as Active Closer</button>` 
-                : `<button class="crm-action-pill active-badge-btn" disabled>Currently Active</button>`
+                ? `<button class="crm-btn-orange" onclick="window.activateEmployee(${e.id})">Make live</button>` 
+                : `<button class="crm-action-pill active-badge-btn" disabled>Live</button>`
               }
               <button class="crm-action-pill" onclick="window.selectEmployeeKnowledge(${e.id})" title="Manage Knowledge Documents">📚 Knowledge</button>
               <button class="crm-action-pill" onclick="window.testCallEmployee(${e.id})" title="Test this employee in voice sandbox">Test Call</button>
@@ -1822,7 +1822,7 @@ document.addEventListener("DOMContentLoaded", () => {
       if (kbSelect) {
         const prevSelected = kbSelect.value;
         kbSelect.innerHTML = emps.map(e => `
-          <option value="${e.id}">${e.name} (${e.role || 'Sales Closer'})</option>
+          <option value="${e.id}">${escapeCard(e.name)}</option>
         `).join('');
         if (prevSelected && emps.some(e => String(e.id) === String(prevSelected))) {
           kbSelect.value = prevSelected;

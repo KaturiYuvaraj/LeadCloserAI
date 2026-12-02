@@ -16,7 +16,10 @@ from database import (
     set_active_ai_employee,
     delete_ai_employee,
 )
-from services.employee_builder import employee_builder
+from services.employee_builder import employee_builder, FALLBACK_GREETING
+from services import business_profile
+from database import get_company_profile
+from voice_agent.language import VOICES
 
 router = APIRouter(tags=["employees"], dependencies=[Depends(login_when_strict)])
 
@@ -49,12 +52,14 @@ async def api_generate_employee_draft(payload: Dict[str, Any], request: Request)
     instruction = payload.get("instruction", "").strip()
     if not instruction:
         raise HTTPException(status_code=400, detail="User instruction is required.")
-    usage.use(get_optional_user(request), "ai_draft")
+    user = get_optional_user(request)
+    usage.use(user, "ai_draft")
 
     preferred_language = payload.get("language")
     draft = await employee_builder.generate_draft_from_instruction(
         instruction=instruction,
-        preferred_language=preferred_language
+        preferred_language=preferred_language,
+        account_id=int(user["account_id"]) if user else None,
     )
     return {"success": True, "draft": draft}
 
@@ -62,12 +67,27 @@ async def api_generate_employee_draft(payload: Dict[str, Any], request: Request)
 @router.post("/api/employees")
 async def api_create_employee(payload: Dict[str, Any], user: Dict[str, Any] = Depends(get_current_user)):
     """Create a new AI employee (draft or approved) in the signed-in company."""
-    payload["account_id"] = int(user["account_id"])  # never from the request
-    if not payload.get("name") or not payload.get("greeting"):
-        raise HTTPException(status_code=400, detail="Name and greeting are required.")
-
+    account_id = int(user["account_id"])
+    payload["account_id"] = account_id  # never from the request
+    payload["name"] = str(payload.get("name") or "").strip()[:80]
+    if len(payload["name"]) < 2:
+        raise HTTPException(status_code=400, detail="Please give your AI employee a name.")
+    language = payload.get("language") if payload.get("language") in VOICES else "te-IN"
+    payload["language"] = language
+    payload["voice_speaker"] = VOICES[language]  # the voice calls really use for this language
+    if not str(payload.get("greeting") or "").strip():
+        # 2 Dec: the "New employee" form sent no greeting, so every employee it created was refused
+        company = get_company_profile(account_id=account_id).get("agency_name") or "our company"
+        agent = business_profile.agent_name(payload)
+        payload["greeting"] = FALLBACK_GREETING[language].format(agent=agent, company=company)
+    for key, limit in (("greeting", 400), ("role", 120), ("description", 600), ("calling_objective", 600),
+                       ("system_prompt", 6000), ("sales_script", 3000), ("qualification_questions", 2000)):
+        if key in payload:
+            payload[key] = str(payload.get(key) or "").strip()[:limit]
+    payload["status"] = "draft"
     emp_id = create_ai_employee(payload)
-    return {"success": True, "employee_id": emp_id, "message": "AI Employee created successfully."}
+    return {"success": True, "employee_id": emp_id, "employee": get_ai_employee_by_id(emp_id, account_id=account_id),
+            "message": "AI Employee created."}
 
 
 @router.get("/api/employees/{emp_id}")
@@ -97,8 +117,9 @@ async def api_activate_employee(emp_id: int, user: Dict[str, Any] = Depends(get_
     """Set an employee as the company's primary active caller for inbound/outbound sales."""
     emp = _own(emp_id, user)
 
-    if emp.get("status") == "draft":
-        raise HTTPException(status_code=400, detail="Draft employee must be reviewed and approved by an administrator before activation.")
+    if emp.get("status") == "draft" and str(user.get("role")) not in ("owner", "admin"):
+        # the company's owner or admin reviews its own employees; others need them to (2 Dec: drafts could never go live)
+        raise HTTPException(status_code=403, detail="Ask your account owner to review and switch on this employee.")
 
     set_active_ai_employee(emp_id)
     return {
@@ -125,18 +146,13 @@ async def api_duplicate_employee(emp_id: int, user: Dict[str, Any] = Depends(get
     acc_id = int(user["account_id"])
     emp = _own(emp_id, user)
 
+    # 2 Dec: the copy used other field names, so it lost the language, voice, objective and script
     clone_payload = {
+        **{k: emp.get(k) for k in ("role", "description", "language", "voice_speaker", "greeting", "system_prompt",
+                                   "calling_objective", "sales_script", "qualification_questions", "knowledge_base",
+                                   "working_hours", "max_call_duration_seconds")},
         "account_id": acc_id,
         "name": f"{emp.get('name', 'AI Employee')} (Copy)",
-        "role_title": emp.get("role_title", "Sales Specialist"),
-        "primary_language": emp.get("primary_language", "te-IN"),
-        "fallback_language": emp.get("fallback_language", "en-IN"),
-        "voice_gender": emp.get("voice_gender", "female"),
-        "speaker_id": emp.get("speaker_id", "meera"),
-        "tone": emp.get("tone", "Professional, warm, helpful"),
-        "system_prompt": emp.get("system_prompt", ""),
-        "greeting": emp.get("greeting", ""),
-        "offer_details": emp.get("offer_details", ""),
         "status": "draft",
         "is_active": False,
         "created_by": "cloned",

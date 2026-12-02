@@ -141,6 +141,7 @@ class PipecatCallClient {
           type: this.pc.localDescription.type,
           lead_id: leadId,
           lang: lang || null,
+          employee_id: options.employeeId || null,
           wait_ms: this.silenceTimeoutMs
         })
       });

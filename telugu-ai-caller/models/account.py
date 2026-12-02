@@ -28,4 +28,6 @@ class Account(Base):
     kyc: Any = Column(JSON, nullable=True)  # what the customer sent with "Request approval" (GST, PAN, website, use)
     status_note: Any = Column(String(500), nullable=True)  # the reason shown to the customer (rejected / suspended)
     status_changed_at: Any = Column(DateTime(timezone=True), nullable=True)
+    # step 4 (2 Dec): what this company's AI employees know and say (services/business_profile.py)
+    profile: Any = Column(JSON, nullable=True)
     created_at: Any = Column(DateTime(timezone=True), nullable=False, server_default=func.now())
