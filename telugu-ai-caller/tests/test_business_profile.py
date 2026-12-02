@@ -202,3 +202,13 @@ def test_owner_sees_the_customers_profile_in_the_panel():
     c.put("/api/business-profile", json=PROFILE)
     detail = TestClient(app, headers=platform_owner_headers()).get(f"/api/platform/customers/{c.account_id}").json()
     assert detail["customer"]["profile"]["call_goal"] == PROFILE["call_goal"]
+
+
+def test_phone_calls_without_an_employee_use_the_platforms_live_one():
+    """A customer switching on its own employee must not take over the platform's phone calls."""
+    c = company()
+    emp = c.post("/api/employees", json={"name": "Ananya"}).json()["employee_id"]
+    c.post(f"/api/employees/{emp}/activate")
+    from voice_agent.session import resolve_employee
+    chosen = resolve_employee(None)
+    assert chosen is None or chosen["account_id"] == 1

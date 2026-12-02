@@ -426,7 +426,10 @@ def resolve_employee(employee_id: Any = None) -> Optional[Dict[str, Any]]:
     try:
         if employee_id and str(employee_id).isdigit():
             return get_ai_employee_by_id(int(employee_id))
-        employee = get_active_ai_employee()
+        # the platform's own live employee: phone calls without a named employee are ours (2 Dec: it took the first
+        # live employee of ANY company, and customers can now switch their own employees on)
+        from core.auth import PLATFORM_ACCOUNT_ID
+        employee = get_active_ai_employee(account_id=PLATFORM_ACCOUNT_ID)
         return employee if employee and employee.get("status") == "live" else None
     except Exception as e:
         logger.warning(f"Could not load the AI employee: {e}")

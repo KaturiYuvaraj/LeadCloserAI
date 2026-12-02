@@ -147,7 +147,7 @@ class SalesAgent:
             if memory_block:
                 prompt += memory_block
 
-        active_emp = get_active_ai_employee()
+        active_emp = get_active_ai_employee(account_id=1)  # the classic engine serves the platform company only (2 Dec)
         if active_emp:
             prompt += f"\nACTIVE AI SALES EMPLOYEE PERSONA:\n"
             prompt += f"- Name: {active_emp.get('name')}\n"
