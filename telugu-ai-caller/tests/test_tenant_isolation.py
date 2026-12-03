@@ -134,10 +134,21 @@ def test_customer_b_cannot_delete_company_a_records(tenants, monkeypatch):
 
 
 PLATFORM_ONLY = [("GET", "/api/dialer/engine"), ("POST", "/api/dialer/engine"), ("GET", "/api/inbound/hours"),
-                 ("POST", "/api/inbound/hours"), ("POST", "/api/dialer/pause"), ("POST", "/api/dialer/resume"),
-                 ("POST", "/api/dialer/stop"), ("GET", "/api/integrations/providers"),
+                 ("POST", "/api/inbound/hours"), ("GET", "/api/integrations/providers"),
                  ("POST", "/api/campaign/start"), ("POST", "/api/campaign/stop"),
                  ("POST", "/api/messaging/whatsapp/send"), ("POST", "/api/calendar/book")]
+
+
+def test_a_customers_pause_and_stop_touch_only_its_own_calls(tenants):
+    """3 Dec: Pause / Resume / Stop work for customers, on their own company only (the platform dialer keeps going)."""
+    from voice_agent.dialer import call_queue
+    client = TestClient(app)
+    customer = {"Authorization": f"Bearer {tenants['token']}"}
+    assert client.post("/api/dialer/pause", headers=customer).json()["scope"] == "company"
+    assert call_queue.paused is False and call_queue._account_paused(tenants["b_account"]) is True
+    assert client.post("/api/dialer/resume", headers=customer).status_code == 200
+    assert call_queue._account_paused(tenants["b_account"]) is False
+    assert client.post("/api/dialer/stop", headers=customer).status_code == 200
 
 
 def test_shared_platform_controls_are_for_the_platform_owner_only(tenants):

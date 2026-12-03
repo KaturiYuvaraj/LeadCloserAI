@@ -25,6 +25,23 @@
     h1 { font-family: 'Plus Jakarta Sans', sans-serif; color: var(--navy); font-size: 1.6rem; margin: 4px 0 2px; }
     .sub { color: var(--soft); margin: 0 0 16px; }
     .tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
+    .sections { display: flex; gap: 4px; border-bottom: 1px solid var(--line); margin-bottom: 18px; overflow-x: auto; }
+    .sections a { padding: 10px 14px; color: var(--soft); text-decoration: none; font-weight: 700; border-bottom: 3px solid transparent; white-space: nowrap; }
+    .sections a.on { color: var(--navy); border-bottom-color: var(--blue); }
+    .sections a b { background: #f59e0b; color: #fff; border-radius: 99px; padding: 0 7px; font-size: 0.75rem; }
+    .sections a b:empty { display: none; }
+    .stack { display: flex; flex-direction: column; gap: 12px; }
+    .card.pad { padding: 18px 20px; max-width: 620px; }
+    .req { padding: 16px 18px; }
+    .req h3 { margin: 0 0 4px; font-size: 1rem; color: var(--navy); }
+    .req .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 12px 0 8px; }
+    .field { display: block; font-weight: 600; font-size: 0.8rem; color: #334155; margin-bottom: 10px; }
+    .field input, .field textarea { display: block; width: 100%; margin-top: 4px; border: 1px solid var(--line); border-radius: 9px; padding: 8px 10px; font: inherit; }
+    .inline { display: flex; gap: 8px; align-items: flex-end; flex-wrap: wrap; margin: 8px 0; }
+    .inline .field { margin: 0; flex: 1; min-width: 120px; }
+    .btn.small { padding: 7px 12px; font-size: 0.82rem; }
+    .b-blue { background: var(--blue); color: #fff; }
+    .plus { color: #15803d; font-weight: 700; } .minus { color: #b91c1c; }
     .tab { border: 1px solid var(--line); background: var(--card); border-radius: 999px; padding: 7px 14px; cursor: pointer;
            font-weight: 600; color: var(--soft); font-size: 0.85rem; }
     .tab b { margin-left: 4px; color: var(--navy); }
@@ -101,16 +118,57 @@
     </div>
   </header>
   <main>
-    <h1>Customers</h1>
-    <p class="sub">Businesses that signed up. Approve them before they can place real phone calls.</p>
-    <div class="tabs" id="tabs"></div>
-    <div class="tools"><input id="q" type="search" placeholder="Search business, name, email, phone or city" aria-label="Search customers"></div>
-    <div class="card">
-      <table>
-        <thead><tr><th>Business</th><th>Owner</th><th>Status</th><th class="hide-sm">Usage</th><th class="hide-sm">Signed up</th></tr></thead>
-        <tbody id="rows"><tr><td colspan="5" class="empty">Loading…</td></tr></tbody>
-      </table>
-    </div>
+    <nav class="sections" id="sections">
+      <a href="#customers" data-sec="customers" class="on">Customers</a>
+      <a href="#numbers" data-sec="numbers">Number requests <b id="reqCount"></b></a>
+      <a href="#allnumbers" data-sec="allnumbers">Numbers</a>
+      <a href="#payments" data-sec="payments">Payments</a>
+      <a href="#prices" data-sec="prices">Prices</a>
+    </nav>
+
+    <section data-section="customers">
+      <h1>Customers</h1>
+      <p class="sub">Businesses that signed up. Approve them before they can place real phone calls.</p>
+      <div class="tabs" id="tabs"></div>
+      <div class="tools"><input id="q" type="search" placeholder="Search business, name, email, phone or city" aria-label="Search customers"></div>
+      <div class="card">
+        <table>
+          <thead><tr><th>Business</th><th>Owner</th><th>Status</th><th class="hide-sm">Usage</th><th class="hide-sm">Signed up</th></tr></thead>
+          <tbody id="rows"><tr><td colspan="5" class="empty">Loading…</td></tr></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section data-section="numbers" hidden>
+      <h1>Number requests</h1>
+      <p class="sub">1. Rent a number in your Sarvam dashboard (Phone numbers → Rent, ₹59 / 30 days) and attach it to the
+        GeniusBot master agent. 2. Enter it here: the customer's first 30 days' rent is taken from their balance.</p>
+      <div id="reqList" class="stack"><div class="empty card">Loading…</div></div>
+    </section>
+
+    <section data-section="allnumbers" hidden>
+      <h1>Numbers</h1>
+      <p class="sub">Every number in use. Releasing one here stops its use and its rent; release it in Sarvam too.</p>
+      <div class="card"><table>
+        <thead><tr><th>Number</th><th>Business</th><th>Status</th><th class="hide-sm">Paid until</th><th class="hide-sm">Rent</th><th></th></tr></thead>
+        <tbody id="numRows"><tr><td colspan="6" class="empty">Loading…</td></tr></tbody>
+      </table></div>
+    </section>
+
+    <section data-section="payments" hidden>
+      <h1>Payments</h1>
+      <p class="sub">Razorpay top-ups from all customers.</p>
+      <div class="card"><table>
+        <thead><tr><th>Date</th><th>Business</th><th>Receipt</th><th class="hide-sm">Added</th><th>Paid</th><th>Status</th></tr></thead>
+        <tbody id="payRows"><tr><td colspan="6" class="empty">Loading…</td></tr></tbody>
+      </table></div>
+    </section>
+
+    <section data-section="prices" hidden>
+      <h1>Prices</h1>
+      <p class="sub">What customers pay. Changes apply to calls and top-ups from now on. A customer's own price per minute can be set in their details.</p>
+      <form id="priceForm" class="card pad"></form>
+    </section>
   </main>
 
   <div class="shade" id="shade"></div>
@@ -164,6 +222,145 @@
         </tr>`).join("") : `<tr><td colspan="5" class="empty">No customers ${current ? "in " + esc(LABEL[current].toLowerCase()) : "yet"}.</td></tr>`;
     }
 
+    const rupees = (v) => "₹" + Number(v || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+    function billingHtml(c) {
+      const b = c.billing || {};
+      const nums = (b.numbers || []).map((n) => `${esc(n.display)} (${esc(n.status)}${n.paid_until ? ", paid until " + esc(date(n.paid_until)) : ""})`).join("<br>") || "None";
+      const hist = (b.history || []).map((h) => `<li>${esc(when(h.at))} · ${esc(h.label)}${h.note ? " · " + esc(h.note) : ""} · <span class="${h.amount > 0 ? "plus" : "minus"}">${h.amount > 0 ? "+" : ""}${rupees(h.amount)}</span></li>`).join("");
+      return `<div class="sec"><h3>Money and calling</h3><dl>
+          <dt>Balance</dt><dd><strong>${rupees(c.balance)}</strong>${b.calling_paused ? " · calls paused by them" : ""}</dd>
+          <dt>Price per minute</dt><dd>${rupees(b.rate_per_min)} ${b.rate_override !== null && b.rate_override !== undefined ? "(their own price)" : "(standard)"}</dd>
+          <dt>Numbers</dt><dd>${nums}</dd></dl>
+        <div class="inline">
+          <label class="field">Their own price per minute (empty = standard ${rupees(b.standard_rate)})<input id="bRate" type="number" step="0.01" min="0" value="${b.rate_override ?? ""}"></label>
+          <button type="button" class="btn small b-blue" data-act="rate">Save price</button>
+        </div>
+        <div class="inline">
+          <label class="field">Add money (minus to deduct)<input id="bAmount" type="number" step="0.01" placeholder="e.g. 500"></label>
+          <label class="field">Note the customer sees<input id="bNote" maxlength="300" placeholder="e.g. Welcome credit"></label>
+          <button type="button" class="btn small b-blue" data-act="balance">Apply</button>
+        </div>
+        <div class="msg" id="bMsg"></div>
+        ${hist ? `<h3 style="margin-top:10px">Recent money movements</h3><ul class="hist muted">${hist}</ul>` : ""}</div>`;
+    }
+
+    async function billingAction(act) {
+      const msg = document.getElementById("bMsg");
+      try {
+        if (act === "rate") {
+          await api(`/api/platform/customers/${openId}/rate`, { method: "PUT", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ rate: document.getElementById("bRate").value.trim() || null }) });
+        } else {
+          const amount = Number(document.getElementById("bAmount").value);
+          if (!amount) throw new Error("Enter an amount.");
+          if (!confirm(`${amount > 0 ? "Add" : "Deduct"} ${rupees(Math.abs(amount))} ${amount > 0 ? "to" : "from"} this customer's balance?`)) return;
+          await api(`/api/platform/customers/${openId}/balance`, { method: "POST", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ amount, note: document.getElementById("bNote").value.trim() }) });
+        }
+        await openCustomer(openId);
+        document.getElementById("bMsg").innerHTML = '<span class="ok">Saved.</span>';
+        load();
+      } catch (e) { msg.innerHTML = `<span class="warn">${esc(e.message)}</span>`; }
+    }
+
+    // ---------------------------------------------------------------- sections
+    const loaders = {};
+    function showSection(name) {
+      if (!document.querySelector(`[data-section="${name}"]`)) name = "customers";
+      document.querySelectorAll("[data-section]").forEach((el) => { el.hidden = el.dataset.section !== name; });
+      document.querySelectorAll("#sections a").forEach((a) => a.classList.toggle("on", a.dataset.sec === name));
+      if (loaders[name]) loaders[name]().catch((e) => alert(e.message));
+    }
+
+    loaders.numbers = async () => {
+      const data = await api("/api/platform/number-requests");
+      document.getElementById("reqCount").textContent = data.requests.length || "";
+      const box = document.getElementById("reqList");
+      box.innerHTML = data.requests.length ? data.requests.map((r) => `
+        <div class="card req" data-req="${r.id}">
+          <h3>${esc(r.business)}</h3>
+          <div class="muted">Asked ${esc(when(r.created_at))}${r.preferred_area ? " · wants: " + esc(r.preferred_area) : ""}${r.note ? " · " + esc(r.note) : ""}
+            · balance ${rupees(r.balance)} (rent ${rupees(data.rent)})</div>
+          <div class="grid2">
+            <label class="field">Number rented in Sarvam<input class="rNum" placeholder="+91 79654 82229"></label>
+            <label class="field">Sarvam connection ID <small>(empty = the usual one)</small><input class="rConn"></label>
+          </div>
+          <label class="field"><input type="checkbox" class="rFree" style="display:inline;width:auto"> First month free (don't charge rent now)</label>
+          <label class="field">Note to the customer <small>(needed to reject)</small><input class="rNote" maxlength="300"></label>
+          <div class="btns"><button class="btn small b-approve" data-act="assign">Assign number</button>
+            <button class="btn small b-reject" data-act="reject">Reject</button></div>
+          <div class="msg"></div>
+        </div>`).join("") : `<div class="card empty">No waiting requests.</div>`;
+    };
+
+    loaders.allnumbers = async () => {
+      const data = await api("/api/platform/numbers");
+      document.getElementById("numRows").innerHTML = data.numbers.length ? data.numbers.map((n) => `
+        <tr><td><strong>${esc(n.display)}</strong><div class="muted">${esc(n.provider)}</div></td><td>${esc(n.business || "GeniusBot (ours)")}</td>
+          <td>${esc(n.status)}</td><td class="hide-sm">${n.paid_until ? esc(date(n.paid_until)) : "–"}</td><td class="hide-sm">${n.rent ? rupees(n.rent) : "–"}</td>
+          <td>${n.account_id && n.account_id !== 1 ? `<button class="btn small b-reject" data-release="${n.id}">Release</button>` : ""}</td></tr>`).join("")
+        : `<tr><td colspan="6" class="empty">No numbers yet.</td></tr>`;
+    };
+
+    loaders.payments = async () => {
+      const data = await api("/api/platform/payments");
+      const label = { paid: "Paid", created: "Not completed", failed: "Failed" };
+      document.getElementById("payRows").innerHTML = data.payments.length ? data.payments.map((p) => `
+        <tr><td>${esc(when(p.paid_at || p.created_at))}</td><td>${esc(p.business)}</td>
+          <td>${p.status === "paid" ? `<a href="/billing/receipt/${p.id}" target="_blank" rel="noopener">${esc(p.receipt_no)}</a>` : "–"}</td>
+          <td class="hide-sm">${rupees(p.amount)}</td><td>${rupees(p.total)}</td><td>${esc(label[p.status] || p.status)}</td></tr>`).join("")
+        : `<tr><td colspan="6" class="empty">No payments yet.</td></tr>`;
+    };
+
+    loaders.prices = async () => {
+      const data = await api("/api/platform/prices");
+      const form = document.getElementById("priceForm");
+      form.innerHTML = Object.keys(data.labels).map((k) => `<label class="field">${esc(data.labels[k])}
+          <input name="${k}" type="number" step="0.01" min="0" value="${data.prices[k]}"></label>`).join("")
+        + `<div class="btns"><button type="submit" class="btn b-blue">Save prices</button></div><div class="msg" id="priceMsg"></div>`;
+    };
+
+    document.getElementById("priceForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const body = {};
+      new FormData(e.target).forEach((v, k) => { body[k] = v; });
+      const msg = document.getElementById("priceMsg");
+      try {
+        await api("/api/platform/prices", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+        msg.innerHTML = '<span class="ok">Saved.</span>';
+      } catch (err) { msg.innerHTML = `<span class="warn">${esc(err.message)}</span>`; }
+    });
+
+    document.getElementById("reqList").addEventListener("click", async (e) => {
+      const btn = e.target.closest("button[data-act]"); if (!btn) return;
+      const card = btn.closest("[data-req]"), id = card.dataset.req, msg = card.querySelector(".msg");
+      const note = card.querySelector(".rNote").value.trim();
+      try {
+        if (btn.dataset.act === "assign") {
+          const number = card.querySelector(".rNum").value.trim();
+          if (!number) throw new Error("Enter the number you rented in Sarvam.");
+          if (!confirm(`Assign ${number}? The customer's first 30 days' rent will be charged${card.querySelector(".rFree").checked ? " (no: first month free)" : ""}.`)) return;
+          await api(`/api/platform/number-requests/${id}/assign`, { method: "POST", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ e164: number, connection_id: card.querySelector(".rConn").value.trim(), admin_note: note,
+                                   first_month_free: card.querySelector(".rFree").checked }) });
+        } else {
+          await api(`/api/platform/number-requests/${id}/reject`, { method: "POST", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ note }) });
+        }
+        await loaders.numbers();
+      } catch (err) { msg.innerHTML = `<span class="warn">${esc(err.message)}</span>`; }
+    });
+
+    document.getElementById("numRows").addEventListener("click", async (e) => {
+      const btn = e.target.closest("button[data-release]"); if (!btn) return;
+      if (!confirm("Release this number? The customer can't call from it any more. Release it in Sarvam too.")) return;
+      try { const r = await api(`/api/platform/numbers/${btn.dataset.release}/release`, { method: "POST" }); alert(r.message); await loaders.allnumbers(); }
+      catch (err) { alert(err.message); }
+    });
+
+    window.addEventListener("hashchange", () => showSection(location.hash.slice(1)));
+
     function profileHtml(p) {
       if (!p) return "";
       const row = (label, v) => v ? `<dt>${label}</dt><dd class="pre">${esc(v)}</dd>` : "";
@@ -210,6 +407,7 @@
         </dl></div>
         <div class="sec"><h3>Approval details</h3>${kyc}</div>
         ${profileHtml(c.profile)}
+        ${billingHtml(c)}
         <div class="sec"><h3>People</h3><dl>${c.users.map((u) => `<dt>${esc(u.role)}</dt><dd>${esc(u.name || "—")} · ${esc(u.email)}
           ${u.email_verified ? '<span class="ok">✓ verified</span>' : '<span class="warn">not verified</span>'}${u.google ? " · Google" : ""}${u.phone ? " · " + esc(u.phone) : ""}</dd>`).join("")}</dl></div>
         ${c.employees.length ? `<div class="sec"><h3>AI employees</h3><div class="muted">${c.employees.map((e) => esc(e.name) + " (" + esc(e.status) + ")").join(", ")}</div></div>` : ""}
@@ -247,6 +445,9 @@
       } catch (e) { msg.innerHTML = `<span class="warn">${esc(e.message)}</span>`; btn.disabled = false; }
     }
 
+    document.getElementById("dBody").addEventListener("click", (e) => {
+      const b = e.target.closest("button[data-act]"); if (b) billingAction(b.dataset.act);
+    });
     document.getElementById("tabs").addEventListener("click", (e) => {
       const t = e.target.closest(".tab"); if (!t) return;
       current = t.dataset.s;
@@ -259,6 +460,8 @@
     document.getElementById("shade").addEventListener("click", closeDrawer);
     document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeDrawer(); });
     let timer; document.getElementById("q").addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(load, 250); });
+    api("/api/platform/number-requests").then((d) => { document.getElementById("reqCount").textContent = d.requests.length || ""; }).catch(() => {});
+    if (location.hash) showSection(location.hash.slice(1));
     load().catch((e) => { document.getElementById("rows").innerHTML = `<tr><td colspan="5" class="empty">${esc(e.message)}</td></tr>`; });
   </script>
 </body>

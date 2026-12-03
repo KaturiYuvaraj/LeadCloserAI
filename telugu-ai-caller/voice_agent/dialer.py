@@ -15,6 +15,10 @@ Leads are queued as CallJob rows (restart-safe). A background loop runs every se
      unreachable, the next call is queued on the smart cadence until the lead decides
   6. engine (voice_agent/samvaad.py): each job is dialled by the engine chosen on the dashboard,
      our Pipecat engine through the phone provider, or Sarvam's own agent (test calls, no follow-ups)
+  7. customer companies (step 5, 3 Dec 2026): always Sarvam's GeniusBot master agent, on the company's own
+     number, with its live AI employee and business profile; each company has its own Pause and at most
+     CUSTOMER_MAX_LINES calls at once; a call starts only with enough balance, and each connected call is
+     charged from the balance per started minute (services/billing.py). Number rent renews here too.
 
 All database work runs in a worker thread so live calls' audio is never blocked.
 """
@@ -69,6 +73,8 @@ class CallQueue:
         self.max_lines = int(os.getenv("DIALER_MAX_LINES", "3"))
         self.dial_timeout = timedelta(seconds=int(os.getenv("DIALER_DIAL_TIMEOUT_SECONDS", "120")))
         self.paused = False
+        self.customer_max_lines = int(os.getenv("CUSTOMER_MAX_LINES", "1"))
+        self._last_rent_check = 0.0
         self.run_started_at: Optional[datetime] = None
         self.events: deque = deque(maxlen=200)
         self._task: Optional[asyncio.Task] = None
@@ -218,6 +224,7 @@ class CallQueue:
     # ------------------------------------------------------------------ the loop
     async def tick(self):
         await asyncio.to_thread(self._expire_stale_dials)
+        await self._renew_rent_when_due()
         if self.paused:
             return
         if credits.blocked():
@@ -228,6 +235,21 @@ class CallQueue:
         to_dial = await asyncio.to_thread(self._claim_due_jobs)
         for job in to_dial:
             await self._dial(job)
+
+    async def _renew_rent_when_due(self):
+        """Every 10 minutes: charge the rent of numbers whose 30 days are over (services/phone_numbers.py)."""
+        import time as _time
+        if _time.monotonic() - self._last_rent_check < 600:
+            return
+        self._last_rent_check = _time.monotonic()
+        try:
+            from services import phone_numbers
+            counts = await asyncio.to_thread(phone_numbers.renew_due)
+            if counts["renewed"] or counts["on_hold"]:
+                self.log(f"📞 Number rent: {counts['renewed']} renewed, {counts['on_hold']} on hold (balance too low)",
+                         "warning" if counts["on_hold"] else "info")
+        except Exception as e:
+            logger.warning(f"Number rent renewal failed: {e}")
 
     def _expire_stale_dials(self):
         """A dial with no answer and no provider callback for too long counts as not answered."""
@@ -269,6 +291,8 @@ class CallQueue:
 
             accounts: Dict[int, Account] = {}
             engine = samvaad.current_engine()
+            from services import business_profile
+            company_lines: Dict[int, int] = {}
             for job in due:
                 if len(claimed) >= free_lines:
                     break
@@ -278,6 +302,15 @@ class CallQueue:
                     continue
                 account = accounts.get(job.account_id) or session.get(Account, job.account_id)
                 accounts[job.account_id] = account
+                if getattr(account, "calling_paused", False):
+                    continue  # this company pressed Pause: its calls wait in the queue
+                customer = not business_profile.is_platform(account.id)
+                if customer:
+                    if account.id not in company_lines:
+                        company_lines[account.id] = session.query(CallJob.id).filter(
+                            CallJob.account_id == account.id, CallJob.state.in_(ACTIVE_STATES)).count()
+                    if company_lines[account.id] >= self.customer_max_lines:
+                        continue  # this company's lines are busy: the next free line takes it
 
                 # a callback the customer asked for, or a follow-up already spaced out by the cadence,
                 # is not held back by "called recently"
@@ -297,30 +330,65 @@ class CallQueue:
                     job.next_attempt_at = db_time(session, result.next_allowed_at)
                     continue
 
+                extra: Dict[str, Any] = {}
+                if customer:
+                    ready = self._customer_ready(account, now)
+                    if ready.get("reason"):
+                        if job.block_reason != ready["reason"]:
+                            self.log(f"🕒 {lead.name}: {ready['reason'].replace('_', ' ')} · waiting", "info", lead.id)
+                        job.state, job.block_reason = "scheduled", ready["reason"]
+                        job.next_attempt_at = db_time(session, now + timedelta(minutes=15))
+                        continue
+                    extra = ready
+                    company_lines[account.id] = company_lines.get(account.id, 0) + 1
+
                 job.state, job.block_reason = "dialing", None
                 job.attempt += 1
-                job.provider = self.samvaad.name if engine == "samvaad" else self.dialer.name
+                job.provider = self.samvaad.name if (engine == "samvaad" or customer) else self.dialer.name
                 job.dialed_at = db_time(session, now)
                 claimed.append({
                     "id": job.id, "lead_id": lead.id, "lead_name": lead.name,
                     "phone": lead.phone_e164, "attempt": job.attempt,
                     "language": job.language or (lead.variables or {}).get("preferred_language"),
                     "max_call_seconds": account.max_call_seconds or 600, "provider": job.provider,
+                    "account_id": account.id if customer else None, **extra,
                 })
             session.commit()
         finally:
             session.close()
         return claimed
 
+    def _customer_ready(self, account: Account, now: datetime) -> Dict[str, Any]:
+        """Can this customer company place a call now? {"reason": ...} if not, else its number and employee."""
+        from database import get_active_ai_employee
+        from services import billing, phone_numbers, pricing
+        if not samvaad.customer_ready():
+            return {"reason": "calling_not_set_up"}
+        number = phone_numbers.calling_number(account.id)
+        if number is None:
+            return {"reason": "no_phone_number"}
+        employee = get_active_ai_employee(account_id=account.id)
+        if not employee or employee.get("status") != "live":
+            return {"reason": "no_live_employee"}
+        if billing.balance(account.id) < pricing.min_balance(account.id):
+            return {"reason": "low_balance"}
+        return {"caller_number": number.e164, "connection_id": number.connection_id, "employee": employee}
+
     async def _dial(self, job: Dict[str, Any]):
         req = DialRequest(job_id=job["id"], lead_id=job["lead_id"], to_number=job["phone"],
                           language=job["language"], max_call_seconds=job["max_call_seconds"], lead_name=job["lead_name"])
+        if job.get("account_id"):  # a customer company: the master agent with this company's details
+            req.account_id, req.caller_number, req.connection_id = job["account_id"], job["caller_number"], job.get("connection_id")
+            req.agent_variables = await asyncio.to_thread(samvaad.customer_variables, job["account_id"], job["employee"],
+                                                          job["lead_name"], job["language"])
         dialer = self.samvaad if job.get("provider") == self.samvaad.name else self.dialer
         try:
             provider_call_id = await dialer.dial(req)
         except Exception as e:  # DialError or network failure
             self.log(f"⚠️ Could not dial {job['lead_name']}: {e}", "error", job["lead_id"])
-            if dialer is self.samvaad:  # a test call: never retried (later it would go out on whichever engine is chosen)
+            if job.get("account_id"):  # a customer's call: retried later like any failed dial
+                await asyncio.to_thread(self._update_job, job["id"], retry=("failed", str(e)))
+            elif dialer is self.samvaad:  # a test call: never retried (later it would go out on whichever engine is chosen)
                 await asyncio.to_thread(self._close_failed, job["id"], str(e))
             else:
                 await asyncio.to_thread(self._update_job, job["id"], retry=("failed", str(e)))
@@ -464,7 +532,7 @@ class CallQueue:
                 return None
             lead = session.get(Lead, job.lead_id)
             name = lead.name if lead else str(job.lead_id)
-            lead_id, phone = job.lead_id, (lead.phone_e164 if lead else job.phone_e164)
+            lead_id, phone, job_account = job.lead_id, (lead.phone_e164 if lead else job.phone_e164), job.account_id
             if status in ("no_answer", "busy"):  # not picked up: retried 30-45 min later like any call
                 self._schedule_retry(session, job, disposition, payload.get("failure_reason") or None)
             else:
@@ -484,6 +552,11 @@ class CallQueue:
                 "summary": f"Sarvam Agent call not connected ({disposition.replace('_', ' ')}).",
             })
         self._set_call_id(job_id, call_id)
+        from services import billing, business_profile
+        if connected and call_id and not business_profile.is_platform(job_account):
+            charged = billing.charge_call(job_account, call_id, int(payload.get("duration") or 0))
+            if charged:
+                self.log(f"💳 {name}: ₹{charged} charged for the call", "info", lead_id)
         if connected:
             self.log(f"✅ Sarvam Agent call with {name} done · {int(payload.get('duration') or 0)} s", "success", lead_id)
         else:
@@ -521,12 +594,14 @@ class CallQueue:
         credits.clear("resumed from the dashboard")
         self.log("▶ Calling resumed")
 
-    def cancel_waiting(self, campaign_id: Optional[int] = None) -> int:
+    def cancel_waiting(self, campaign_id: Optional[int] = None, account_id: Optional[int] = None) -> int:
         session = SessionLocal()
         try:
             query = session.query(CallJob).filter(CallJob.state.in_(WAITING_STATES))
             if campaign_id is not None:
                 query = query.filter(CallJob.campaign_id == campaign_id)
+            if account_id is not None:
+                query = query.filter(CallJob.account_id == int(account_id))
             jobs = query.all()
             for job in jobs:
                 job.state, job.block_reason = "cancelled", "stopped_by_user"
@@ -534,6 +609,24 @@ class CallQueue:
             if jobs:
                 self.log(f"⏹ Stopped · {len(jobs)} waiting call(s) cancelled", "warning")
             return len(jobs)
+        finally:
+            session.close()
+
+    def set_account_paused(self, account_id: int, paused: bool):
+        session = SessionLocal()
+        try:
+            acc = session.get(Account, int(account_id))
+            if acc:
+                acc.calling_paused = bool(paused)
+                session.commit()
+        finally:
+            session.close()
+
+    def _account_paused(self, account_id: int) -> bool:
+        session = SessionLocal()
+        try:
+            acc = session.get(Account, int(account_id))
+            return bool(acc and acc.calling_paused)
         finally:
             session.close()
 
@@ -572,7 +665,7 @@ class CallQueue:
             "provider": self.dialer.name,
             "engine": samvaad.current_engine(),
             "max_lines": self.max_lines,
-            "paused": self.paused,
+            "paused": self.paused or (account_id is not None and self._account_paused(account_id)),
             "service_block": credits.blocked(),
             "running": bool(self._task and not self._task.done()),
             "total": total,

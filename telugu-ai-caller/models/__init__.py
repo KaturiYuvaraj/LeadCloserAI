@@ -19,6 +19,9 @@ from models.billing_order import BillingOrder
 from models.campaign import Campaign
 from models.call_job import CallJob
 from models.usage_counter import UsageCounter
+from models.platform_setting import PlatformSetting
+from models.number_request import NumberRequest
+from models.payment import Payment
 
 __all__ = [
     "Base",
@@ -38,4 +41,7 @@ __all__ = [
     "Campaign",
     "CallJob",
     "UsageCounter",
+    "PlatformSetting",
+    "NumberRequest",
+    "Payment",
 ]

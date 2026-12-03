@@ -235,7 +235,10 @@ def init_db():
                          ("status", "VARCHAR(16) NOT NULL DEFAULT 'trial'"),
                          ("balance_inr", "NUMERIC(12, 2) NOT NULL DEFAULT 0"),
                          ("kyc", "JSON"), ("status_note", "VARCHAR(500)"), ("status_changed_at", "DATETIME"),
-                         ("profile", "JSON")],
+                         ("profile", "JSON"), ("calling_paused", "BOOLEAN NOT NULL DEFAULT 0"),
+                         ("call_rate_override", "NUMERIC(10, 2)")],
+            "numbers": [("connection_id", "VARCHAR(128)"), ("rent_inr", "NUMERIC(10, 2)"), ("paid_until", "DATETIME"),
+                        ("assigned_at", "DATETIME")],
             "users": [("full_name", "VARCHAR(255)"), ("phone", "VARCHAR(32)"),
                       ("email_verified", "BOOLEAN NOT NULL DEFAULT 0"), ("google_sub", "VARCHAR(64)")],
         }
@@ -1387,6 +1390,12 @@ def update_call_status_by_sid(call_sid: str, status: str, duration: int = 0) -> 
 
 # ---------------- COMPANY PROFILE & SETTINGS ----------------
 
+def _rate(account) -> float:
+    """The company's real price per minute (services/pricing.py); accounts.rate_per_min is an old field."""
+    from services import pricing
+    return float(pricing.rate_for(account.id, account))
+
+
 def get_company_profile(account_id: int = 1) -> Dict[str, Any]:
     session = SessionLocal()
     try:
@@ -1413,7 +1422,7 @@ def get_company_profile(account_id: int = 1) -> Dict[str, Any]:
             return {
                 "id": account.id, "agency_name": account.name, "company_name": account.name,
                 "balance": float(getattr(account, "balance_inr", 0) or 0),
-                "rate_per_min": float(account.rate_per_min or 5),
+                "rate_per_min": _rate(account),
                 "business_type": account.business_type, "contact_phone": account.contact_phone,
                 "status": account.status, "tagline": own.get("about", "")[:160],
                 "services_offered": json.dumps([l.strip() for l in own.get("offerings", "").splitlines() if l.strip()],
@@ -1435,7 +1444,7 @@ def get_company_profile(account_id: int = 1) -> Dict[str, Any]:
             "company_name": account.name,
             # real figures for the dashboard (29 Nov: it showed a made-up Rs 1,492.60 to every company)
             "balance": float(getattr(account, "balance_inr", 0) or 0),
-            "rate_per_min": float(account.rate_per_min or 5),
+            "rate_per_min": _rate(account),
             "business_type": getattr(account, "business_type", None),
             "contact_phone": getattr(account, "contact_phone", None),
             "status": getattr(account, "status", None),
@@ -2314,9 +2323,16 @@ def get_phone_numbers(account_id: Optional[int] = None) -> List[Dict[str, Any]]:
     session = SessionLocal()
     try:
         query = session.query(Number)
-        if account_id is not None:
+        from core.auth import PLATFORM_ACCOUNT_ID
+        customer = account_id is not None and int(account_id) != PLATFORM_ACCOUNT_ID
+        if customer:  # 3 Dec: customers saw unassigned numbers and a made-up copy of ours
+            query = query.filter(Number.account_id == int(account_id), Number.status != "released")
+        elif account_id is not None:
             query = query.filter((Number.account_id == int(account_id)) | (Number.account_id == None))
         numbers = query.order_by(Number.id.asc()).all()
+        if customer:
+            return [{"id": n.id, "account_id": n.account_id, "e164": n.e164, "phone_number": n.e164,
+                     "phone_display": n.e164, "provider": "GeniusBot", "status": n.status} for n in numbers]
 
         if not numbers:
             return [{

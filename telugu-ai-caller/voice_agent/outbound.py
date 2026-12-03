@@ -44,6 +44,11 @@ class DialRequest:
     language: Optional[str] = None
     max_call_seconds: int = 600
     lead_name: Optional[str] = None
+    # a customer company's call (step 5): Sarvam's GeniusBot master agent on the company's own number
+    account_id: Optional[int] = None
+    caller_number: Optional[str] = None
+    connection_id: Optional[str] = None
+    agent_variables: Optional[dict] = None
 
 
 class DialError(Exception):

@@ -37,15 +37,20 @@ router = APIRouter(tags=["dialer"], dependencies=[Depends(_login_when_required)]
 
 
 def resolve_targets(target: str = "new", lead_ids: Optional[List[int]] = None,
-                    lead_id: Optional[int] = None) -> List[int]:
-    """new = leads never called · all = every lead · selected = one lead · or an explicit list."""
-    if lead_ids:
-        return [int(i) for i in lead_ids]
-    if target == "selected":
-        return [int(lead_id)] if lead_id else []
+                    lead_id: Optional[int] = None, account_id: Optional[int] = None) -> List[int]:
+    """new = leads never called · all = every lead · selected = one lead · or an explicit list.
+    Only the company's own leads (3 Dec: "all" / "new" took every company's leads, and a list could name any)."""
     session = SessionLocal()
     try:
+        if lead_ids or target == "selected":
+            wanted = [int(i) for i in (lead_ids or ([lead_id] if lead_id else []))]
+            if not wanted or account_id is None:
+                return wanted
+            own = {lid for (lid,) in session.query(Lead.id).filter(Lead.id.in_(wanted), Lead.account_id == int(account_id))}
+            return [i for i in wanted if i in own]
         query = session.query(Lead.id, Lead.variables).filter(Lead.opt_out.is_(False))
+        if account_id is not None:
+            query = query.filter(Lead.account_id == int(account_id))
         rows = query.order_by(Lead.id).all()
         if target == "all":
             return [row.id for row in rows]
@@ -64,17 +69,24 @@ def _status(variables: Any) -> str:
         return ""
 
 
-def start_calling(payload: Dict[str, Any]) -> Dict[str, Any]:
-    targets = resolve_targets(payload.get("target", "new"), payload.get("lead_ids"), payload.get("lead_id"))
+def start_calling(payload: Dict[str, Any], account_id: Optional[int] = None, platform: bool = True) -> Dict[str, Any]:
+    """Queue the company's leads. Only the platform owner changes the shared dialer (lines, global pause)."""
+    if account_id is None and payload.get("account_id") is not None:
+        account_id = int(payload["account_id"])
+    targets = resolve_targets(payload.get("target", "new"), payload.get("lead_ids"), payload.get("lead_id"), account_id)
     if not targets:
         raise HTTPException(status_code=400, detail="No leads to call for this selection.")
-    max_lines = payload.get("max_lines")
-    if max_lines:
-        call_queue.max_lines = max(1, min(int(max_lines), 50))
-    call_queue.paused = False
+    if platform:
+        max_lines = payload.get("max_lines")
+        if max_lines:
+            call_queue.max_lines = max(1, min(int(max_lines), 50))
+        call_queue.paused = False
+    elif account_id is not None:
+        call_queue.set_account_paused(account_id, False)
     call_queue.start()
     counts = call_queue.enqueue(
         targets,
+        campaign_id=int(payload["campaign_id"]) if payload.get("campaign_id") else None,
         consent_confirmed=bool(payload.get("consent_confirmed")),
         language=payload.get("language"),
         priority=int(payload.get("priority", 5)),
@@ -84,8 +96,8 @@ def start_calling(payload: Dict[str, Any]) -> Dict[str, Any]:
 
 
 @router.post("/api/dialer/campaigns")
-async def dialer_start(payload: Dict[str, Any]):
-    return start_calling(payload)
+async def dialer_start(payload: Dict[str, Any], user: Dict[str, Any] = Depends(get_current_user)):
+    return start_calling(payload, account_id=int(user["account_id"]), platform=is_platform_admin(user))
 
 
 REASONS = {
@@ -95,7 +107,48 @@ REASONS = {
     "no_consent": "There is no record that this person agreed to be called.",
     "weekly_limit": "This lead already reached the weekly call limit.",
     "low_credit": "The account does not have enough call credit.",
+    "calling_not_set_up": "Phone calling isn't switched on yet. GeniusBot is finishing the setup.",
+    "no_phone_number": "You need a phone number first: open Phone Numbers and request one (or renew it).",
+    "no_live_employee": "Make one of your AI employees live first (My Employees → Make live).",
+    "low_balance": "Your balance is too low to start a call. Please add money in Billing.",
+    "company_paused": "Calling is paused for your company. Press Resume first.",
 }
+
+
+def readiness(account_id: int) -> Dict[str, Any]:
+    """The checklist on the dashboard: what this company still needs before real calls."""
+    from database import get_active_ai_employee
+    from services import billing, business_profile, phone_numbers, pricing
+    from models import Account
+    session = SessionLocal()
+    try:
+        acc = session.get(Account, int(account_id))
+        status, paused = (acc.status if acc else "trial"), bool(acc and acc.calling_paused)
+    finally:
+        session.close()
+    if business_profile.is_platform(account_id):
+        return {"ready": True, "platform": True, "checks": []}
+    employee = get_active_ai_employee(account_id=account_id)
+    number = phone_numbers.calling_number(account_id)
+    bal, need = billing.balance(account_id), pricing.min_balance(account_id)
+    checks = [
+        {"key": "approved", "ok": status == "approved", "label": "Business approved",
+         "hint": "Request approval at the top of the dashboard."},
+        {"key": "employee", "ok": bool(employee and employee.get("status") == "live"), "label": "A live AI employee",
+         "hint": "My Employees → Make live."},
+        {"key": "number", "ok": number is not None, "label": "A phone number",
+         "hint": "Phone Numbers → Request a number."},
+        {"key": "balance", "ok": bal >= need, "label": f"Balance of at least ₹{need}", "hint": "Billing → Add money."},
+        {"key": "setup", "ok": samvaad.customer_ready(), "label": "Calling switched on by GeniusBot",
+         "hint": "GeniusBot is finishing the setup."},
+    ]
+    return {"ready": all(c["ok"] for c in checks) and not paused, "paused": paused, "platform": False,
+            "balance": float(bal), "min_balance": float(need), "rate": float(pricing.rate_for(account_id)), "checks": checks}
+
+
+@router.get("/api/calling/readiness")
+async def calling_readiness(user: Dict[str, Any] = Depends(get_current_user)):
+    return await asyncio.to_thread(readiness, int(user["account_id"]))
 
 
 def _lead_of_user(lead_id: int, user: Dict[str, Any]) -> Dict[str, Any]:
@@ -125,6 +178,17 @@ def evaluate_manual_call(lead_id: int, user: Dict[str, Any], consent_confirmed: 
         return {**out, "can_call": False, "status": "service_unavailable", "message": block["message"]}
     if call_queue.paused:
         return {**out, "can_call": False, "status": "paused", "message": "Calling is paused. Press Resume first."}
+    from services import business_profile
+    if not business_profile.is_platform(int(user["account_id"])):
+        out.update({"engine": "samvaad", "engine_label": "GeniusBot", "simulated": False})
+        ready = readiness(int(user["account_id"]))
+        if ready.get("paused"):
+            return {**out, "can_call": False, "status": "paused", "message": REASONS["company_paused"]}
+        for key, reason in (("approved", "account_not_approved"), ("employee", "no_live_employee"),
+                            ("number", "no_phone_number"), ("balance", "low_balance"), ("setup", "calling_not_set_up")):
+            check = next(c for c in ready["checks"] if c["key"] == key)
+            if not check["ok"]:
+                return {**out, "can_call": False, "status": "blocked", "reason": reason, "message": REASONS[reason]}
     preview = call_queue.preview_call(lead_id, consent_confirmed)
     out["last_called_hours_ago"] = preview.get("last_called_hours_ago")
     out["outside_calling_hours"] = bool(preview.get("outside_calling_hours"))
@@ -263,21 +327,29 @@ async def dialer_jobs(request: Request, state: Optional[str] = None, lead_id: Op
         session.close()
 
 
-@router.post("/api/dialer/pause", dependencies=[Depends(require_platform_admin)])
-async def dialer_pause():
-    call_queue.pause()
-    return {"success": True}
+# The platform owner pauses / stops the whole dialer; a customer only its own company's calls (3 Dec).
+@router.post("/api/dialer/pause")
+async def dialer_pause(user: Dict[str, Any] = Depends(get_current_user)):
+    if is_platform_admin(user):
+        call_queue.pause()
+    else:
+        await asyncio.to_thread(call_queue.set_account_paused, int(user["account_id"]), True)
+    return {"success": True, "scope": "platform" if is_platform_admin(user) else "company"}
 
 
-@router.post("/api/dialer/resume", dependencies=[Depends(require_platform_admin)])
-async def dialer_resume():
-    call_queue.resume()
-    return {"success": True}
+@router.post("/api/dialer/resume")
+async def dialer_resume(user: Dict[str, Any] = Depends(get_current_user)):
+    if is_platform_admin(user):
+        call_queue.resume()
+    else:
+        await asyncio.to_thread(call_queue.set_account_paused, int(user["account_id"]), False)
+    return {"success": True, "scope": "platform" if is_platform_admin(user) else "company"}
 
 
-@router.post("/api/dialer/stop", dependencies=[Depends(require_platform_admin)])
-async def dialer_stop():
-    cancelled = call_queue.cancel_waiting()
+@router.post("/api/dialer/stop")
+async def dialer_stop(user: Dict[str, Any] = Depends(get_current_user)):
+    account = None if is_platform_admin(user) else int(user["account_id"])
+    cancelled = await asyncio.to_thread(call_queue.cancel_waiting, None, account)
     return {"success": True, "cancelled": cancelled}
 
 

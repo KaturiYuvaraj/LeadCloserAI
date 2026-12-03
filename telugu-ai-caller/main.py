@@ -54,6 +54,7 @@ from routers import (
     signup,
     approvals,
     business,
+    billing,
 )
 
 
@@ -117,6 +118,7 @@ app.include_router(auth.router)
 app.include_router(signup.router)
 app.include_router(approvals.router)
 app.include_router(business.router)
+app.include_router(billing.router)
 app.include_router(pages.router)
 app.include_router(leads.router)
 app.include_router(employees.router)

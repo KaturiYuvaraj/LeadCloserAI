@@ -3303,7 +3303,7 @@ input[type="checkbox"] {
 
 </style>
   <link rel="stylesheet" href="/static/css/calling-station.css?v=1.6">
-  <link rel="stylesheet" href="/static/css/geniusbot-dashboard.css?v=1.3">
+  <link rel="stylesheet" href="/static/css/geniusbot-dashboard.css?v=1.4">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Telugu:wght@400;600;700&family=Noto+Sans+Tamil:wght@400;600;700&family=Noto+Sans+Kannada:wght@400;600;700&family=Noto+Sans+Malayalam:wght@400;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -3603,6 +3603,12 @@ input[type="checkbox"] {
         {% endif %}
         {% endif %}
 
+        {% if current_user and not is_platform_admin and account_state and account_state.status == "approved" %}
+        <div class="gb-account-banner gb-banner-info" id="gbReadyBanner" hidden>
+          <span>📞 <span id="gbReadyBannerText"></span></span>
+          <button type="button" onclick="window.switchCrmView('phoneNumbers')">See what's needed</button>
+        </div>
+        {% endif %}
         <!-- PAGE SUB-HEADER -->
         <div class="crm-page-subhead">
           <div class="crm-page-title-block">
@@ -4878,79 +4884,60 @@ input[type="checkbox"] {
         <!-- VIEW 10: BILLING & LEDGER                                     -->
         <!-- ============================================================= -->
         <div class="crm-view-section" id="crmViewBilling" style="display: none;">
-          <div class="crm-kpi-row" style="margin-bottom: 20px;">
-            <div class="crm-kpi-card" style="border-left: 4px solid #1d4ed8;">
-              <span class="crm-kpi-title">Current Talk-Time Balance</span>
-              <span class="crm-kpi-val" id="crmBillingBalance">₹{{ "%.2f"|format(primary_key.credits_inr if primary_key else 2500.0) }}</span>
-              <span class="crm-kpi-sub">~<span id="crmBillingMinutes">{{ "%.0f"|format((primary_key.credits_inr if primary_key else 2500.0) / 5.0) }}</span> conversation minutes</span>
-            </div>
-            <div class="crm-kpi-card" style="border-left: 4px solid #059669;">
-              <span class="crm-kpi-title">Standard Calling Rate</span>
-              <span class="crm-kpi-val">₹5.00</span>
-              <span class="crm-kpi-sub">Per minute · Billed in 60s blocks</span>
-            </div>
-            <div class="crm-kpi-card" style="border-left: 4px solid #3b82f6;">
-              <span class="crm-kpi-title">Active Plan Tier</span>
-              <span class="crm-kpi-val" style="font-size: 1.1rem;">{{ primary_key.plan_tier if primary_key else "Enterprise Growth" }}</span>
-              <span class="crm-kpi-sub">Dedicated carrier routes & concurrency</span>
-            </div>
-          </div>
-
-          <!-- Recharge Packages -->
-          <div class="crm-panel-card" style="padding: 24px; margin-bottom: 20px;">
-            <h3 style="font-size: 1.05rem; font-weight: 800; color: #0f172a; margin: 0 0 16px 0;">Instant Credit Recharge</h3>
-            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px;">
-              <div style="border: 1px solid #e2e8f0; border-radius: 12px; padding: 20px; display: flex; flex-direction: column; justify-content: space-between;">
-                <div>
-                  <div style="font-weight: 800; font-size: 1.1rem; color: #0f172a;">Starter Pack</div>
-                  <div style="font-size: 1.5rem; font-weight: 800; color: #1d4ed8; margin: 8px 0;">₹999</div>
-                  <div style="font-size: 0.78rem; color: #64748b;">Includes ~200 conversation minutes (~₹5.00/min). Ideal for initial pipeline validation.</div>
-                </div>
-                <button class="crm-btn-orange" onclick="window.openCheckoutModal ? window.openCheckoutModal('Starter API', 999) : alert('Top-up')" style="margin-top: 16px; width: 100%; justify-content: center; cursor: pointer;">Recharge ₹999</button>
-              </div>
-
-              <div style="border: 2px solid #1d4ed8; border-radius: 12px; padding: 20px; background: #fffaf5; display: flex; flex-direction: column; justify-content: space-between; position: relative;">
-                <span style="position: absolute; top: -10px; right: 16px; background: #1d4ed8; color: #fff; font-size: 0.68rem; font-weight: 800; padding: 2px 8px; border-radius: 9999px;">MOST POPULAR</span>
-                <div>
-                  <div style="font-weight: 800; font-size: 1.1rem; color: #0f172a;">Growth Pack</div>
-                  <div style="font-size: 1.5rem; font-weight: 800; color: #1d4ed8; margin: 8px 0;">₹4,999</div>
-                  <div style="font-size: 0.78rem; color: #64748b;">Includes ~1,000 minutes + 5 AI Employee persona slots + WhatsApp Cloud dispatch.</div>
-                </div>
-                <button class="crm-btn-orange" onclick="window.openCheckoutModal ? window.openCheckoutModal('Growth API', 4999) : alert('Top-up')" style="margin-top: 16px; width: 100%; justify-content: center; cursor: pointer;">Recharge ₹4,999</button>
-              </div>
-
-              <div style="border: 1px solid #e2e8f0; border-radius: 12px; padding: 20px; display: flex; flex-direction: column; justify-content: space-between;">
-                <div>
-                  <div style="font-weight: 800; font-size: 1.1rem; color: #0f172a;">Scale Enterprise</div>
-                  <div style="font-size: 1.5rem; font-weight: 800; color: #1d4ed8; margin: 8px 0;">₹19,999</div>
-                  <div style="font-size: 0.78rem; color: #64748b;">Includes ~4,500 minutes + high-concurrency telephony trunk + dedicated account manager.</div>
-                </div>
-                <button class="crm-btn-orange" onclick="window.openCheckoutModal ? window.openCheckoutModal('Enterprise API', 19999) : alert('Top-up')" style="margin-top: 16px; width: 100%; justify-content: center; cursor: pointer;">Recharge ₹19,999</button>
+          <!-- Billing (step 6, 3 Dec): the real balance, Razorpay top-ups and the full history (was made-up packs) -->
+          <div class="gb-train gb-wide">
+            <div class="gb-train-head">
+              <div>
+                <h2>Billing</h2>
+                <p>Prepaid: calls and phone numbers are paid from your balance. Calls are charged per started minute, only when someone answers.</p>
               </div>
             </div>
-          </div>
-
-          <!-- Orders Ledger Table -->
-          <div class="crm-panel-card" style="padding: 20px;">
-            <h3 style="font-size: 0.95rem; font-weight: 800; color: #0f172a; margin: 0 0 12px 0;">Recharge & Invoice History</h3>
-            <div class="crm-table-container">
-              <table class="crm-table" style="width: 100%;">
-                <thead>
-                  <tr>
-                    <th>Order ID</th>
-                    <th>Invoice #</th>
-                    <th>Plan Description</th>
-                    <th>Amount (INR)</th>
-                    <th>Minutes Credited</th>
-                    <th>Payment Status</th>
-                    <th>Timestamp</th>
-                  </tr>
-                </thead>
-                <tbody id="crmBillingOrdersTableBody">
-                  <!-- Loaded via /api/v1/billing/orders -->
-                </tbody>
-              </table>
+            <div class="gb-stat-row">
+              <div class="gb-stat"><span>Balance</span><strong id="gbBalance">₹{{ "%.2f"|format(profile.balance or 0) if profile else "0.00" }}</strong><small id="gbBalanceMinutes"></small></div>
+              <div class="gb-stat"><span>Price per minute</span><strong id="gbRate">₹{{ "%.2f"|format(profile.rate_per_min or 0) if profile else "–" }}</strong><small>answered calls only, per started minute</small></div>
+              <div class="gb-stat"><span>Phone number rent</span><strong id="gbRent">–</strong><small>per number, every 30 days</small></div>
             </div>
+
+            <section class="gb-train-card" id="gbTopupCard">
+              <h3>Add money</h3>
+              {% if current_user and current_user.role in ("owner", "admin") %}
+              <div class="gb-topup-presets" id="gbTopupPresets">
+                <button type="button" data-amount="1000">₹1,000</button>
+                <button type="button" data-amount="2500">₹2,500</button>
+                <button type="button" data-amount="5000">₹5,000</button>
+                <button type="button" data-amount="10000">₹10,000</button>
+              </div>
+              <div class="gb-topup-row">
+                <label>Amount to add (₹)<input id="gbTopupAmount" type="number" inputmode="numeric" min="1" step="1" value="1000"></label>
+                <div class="gb-topup-quote" id="gbTopupQuote"></div>
+                <button type="button" class="gb-btn-primary" id="gbTopupBtn">Pay with Razorpay</button>
+              </div>
+              <div class="gb-train-hint" id="gbTopupNote">UPI, cards, net banking and wallets through Razorpay. The money is added as soon as the payment is confirmed.</div>
+              <div class="gb-approval-err" id="gbTopupErr" role="alert"></div>
+              {% else %}
+              <p class="gb-train-hint">Ask your account owner to add money.</p>
+              {% endif %}
+            </section>
+
+            <section class="gb-train-card">
+              <h3>History</h3>
+              <div class="gb-table-wrap">
+                <table class="gb-table">
+                  <thead><tr><th>Date</th><th>What</th><th class="r">Amount</th><th class="r">Balance</th></tr></thead>
+                  <tbody id="gbHistory"><tr><td colspan="4" class="gb-empty">Loading…</td></tr></tbody>
+                </table>
+              </div>
+            </section>
+
+            <section class="gb-train-card">
+              <h3>Payments and receipts</h3>
+              <div class="gb-table-wrap">
+                <table class="gb-table">
+                  <thead><tr><th>Date</th><th>Receipt</th><th class="r">Added</th><th class="r">Paid (incl. GST)</th><th>Status</th></tr></thead>
+                  <tbody id="gbPayments"><tr><td colspan="5" class="gb-empty">Loading…</td></tr></tbody>
+                </table>
+              </div>
+            </section>
           </div>
         </div>
 
@@ -5477,88 +5464,55 @@ input[type="checkbox"] {
         <!-- VIEW: PHONE NUMBERS & CALLER IDS                              -->
         <!-- ============================================================= -->
         <div class="crm-view-section" id="crmViewPhoneNumbers" style="display: none;">
-          <div style="margin-bottom: 20px;">
-            <h2 style="font-size: 1.25rem; font-weight: 800; color: #0f172a; margin: 0;">Phone Numbers &amp; Carrier Caller IDs</h2>
-            <span style="font-size: 0.78rem; color: #64748b;">Active carrier trunks, verified caller IDs, and dialer lines synced from your environment</span>
-          </div>
-
-          <div class="crm-panel-card" style="padding: 20px;">
-            <table style="width: 100%; border-collapse: collapse; font-size: 0.82rem;">
-              <thead>
-                <tr style="border-bottom: 1px solid #f1f5f9; text-align: left; color: #64748b;">
-                  <th style="padding: 12px 10px;">Phone Number</th>
-                  <th style="padding: 12px 10px;">Carrier</th>
-                  <th style="padding: 12px 10px;">Assigned Rep</th>
-                  <th style="padding: 12px 10px;">Linked App</th>
-                  <th style="padding: 12px 10px;">Monthly Rent</th>
-                  <th style="padding: 12px 10px;">Next Bill</th>
-                  <th style="padding: 12px 10px;">Status</th>
-                  <th style="padding: 12px 10px; text-align: right;">Action</th>
-                </tr>
-              </thead>
-              <tbody id="crmPhoneNumbersTableBody">
-                {% if phone_numbers %}
-                  {% for num in phone_numbers %}
-                  <tr style="border-bottom: 1px solid #f8fafc;">
-                    <td style="padding: 12px 10px; font-weight: 700; color: #0f172a;">
-                      <span style="display: inline-flex; align-items: center; gap: 6px;">
-                        <span style="font-size: 0.95rem;">📞</span>
-                        <span>{{ num.phone_display or num.e164 or "+91 7965482229" }}</span>
-                      </span>
-                    </td>
-                    <td style="padding: 12px 10px; color: #475569; font-weight: 600;">{{ num.provider or "Vobiz" }}</td>
-                    <td style="padding: 12px 10px; color: #0f172a; font-weight: 600;">{{ num.assigned_rep or "S P Senior Closer (Default)" }}</td>
-                    <td style="padding: 12px 10px; color: #16a34a; font-weight: 600;">
-                      <span style="display: inline-flex; align-items: center; gap: 4px;">
-                        <span style="display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: #16a34a;"></span>
-                        {{ num.linked_app or "Yes" }}
-                      </span>
-                    </td>
-                    <td style="padding: 12px 10px; color: #0f172a; font-weight: 600;">{{ num.monthly_rent or "₹600" }}</td>
-                    <td style="padding: 12px 10px; color: #64748b;">{{ num.next_bill or "5 Dec" }}</td>
-                    <td style="padding: 12px 10px;">
-                      <span class="crm-lead-badge badge-qualified" style="background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0; font-weight: 600; padding: 3px 8px; border-radius: 9999px;">
-                        {{ num.status or "Active" }}
-                      </span>
-                    </td>
-                    <td style="padding: 12px 10px; text-align: right;">
-                      <button class="crm-action-pill" onclick="window.showPhoneNumberDiagnostics('{{ num.e164 or "+917965482229" }}')" style="padding: 4px 10px; font-size: 0.74rem; border: 1px solid #e2e8f0; background: #ffffff; border-radius: 6px; cursor: pointer; color: #334155; font-weight: 600;">Diagnostics</button>
-                    </td>
-                  </tr>
-                  {% endfor %}
-                {% else %}
-                  <tr style="border-bottom: 1px solid #f8fafc;">
-                    <td style="padding: 12px 10px; font-weight: 700; color: #0f172a;">
-                      <span style="display: inline-flex; align-items: center; gap: 6px;">
-                        <span style="font-size: 0.95rem;">📞</span>
-                        <span>+91 7965482229</span>
-                      </span>
-                    </td>
-                    <td style="padding: 12px 10px; color: #475569; font-weight: 600;">Vobiz</td>
-                    <td style="padding: 12px 10px; color: #0f172a; font-weight: 600;">S P Senior Closer (Default)</td>
-                    <td style="padding: 12px 10px; color: #16a34a; font-weight: 600;">
-                      <span style="display: inline-flex; align-items: center; gap: 4px;">
-                        <span style="display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: #16a34a;"></span>
-                        Yes
-                      </span>
-                    </td>
-                    <td style="padding: 12px 10px; color: #0f172a; font-weight: 600;">₹600</td>
-                    <td style="padding: 12px 10px; color: #64748b;">5 Dec</td>
-                    <td style="padding: 12px 10px;">
-                      <span class="crm-lead-badge badge-qualified" style="background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0; font-weight: 600; padding: 3px 8px; border-radius: 9999px;">
-                        Active
-                      </span>
-                    </td>
-                    <td style="padding: 12px 10px; text-align: right;">
-                      <button class="crm-action-pill" onclick="window.showPhoneNumberDiagnostics('+917965482229')" style="padding: 4px 10px; font-size: 0.74rem; border: 1px solid #e2e8f0; background: #ffffff; border-radius: 6px; cursor: pointer; color: #334155; font-weight: 600;">Diagnostics</button>
-                    </td>
-                  </tr>
-                {% endif %}
-              </tbody>
-            </table>
-            <div style="margin-top: 16px; padding: 12px 14px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; font-size: 0.76rem; color: #64748b;">
-              ℹ️ <strong>Active Carrier Line:</strong> Outbound and inbound voice calls are routed via Vobiz with verified caller ID <strong>+917965482229</strong>.
+          <!-- Phone numbers (step 5, 3 Dec): request, see rent and renew (was a fixed table showing our own number) -->
+          <div class="gb-train gb-wide">
+            <div class="gb-train-head">
+              <div>
+                <h2>Phone numbers</h2>
+                <p>Your AI employee calls customers from your own number. GeniusBot gets the number for you; the rent is taken from your balance every 30 days.</p>
+              </div>
             </div>
+
+            {% if not is_platform_admin %}
+            <section class="gb-train-card" id="gbReadyCard">
+              <h3>Ready for real calls?</h3>
+              <ul class="gb-checklist" id="gbReadyList"><li>Checking…</li></ul>
+              <div class="gb-ready-actions">
+                <button type="button" class="gb-btn-light" id="gbPauseBtn" hidden>Pause my calls</button>
+                <button type="button" class="gb-btn-light" id="gbResumeBtn" hidden>Resume my calls</button>
+              </div>
+            </section>
+            {% endif %}
+
+            <section class="gb-train-card">
+              <h3>Your numbers</h3>
+              <div class="gb-table-wrap">
+                <table class="gb-table">
+                  <thead><tr><th>Number</th><th>Status</th><th>Paid until</th><th class="r">Rent / 30 days</th><th class="r"></th></tr></thead>
+                  <tbody id="gbNumbers"><tr><td colspan="5" class="gb-empty">Loading…</td></tr></tbody>
+                </table>
+              </div>
+            </section>
+
+            {% if not is_platform_admin %}
+            <section class="gb-train-card" id="gbNumberRequestCard">
+              <h3>Request a number</h3>
+              <p class="gb-train-hint" id="gbNumberRentNote"></p>
+              <div id="gbNumberRequests"></div>
+              {% if current_user and current_user.role in ("owner", "admin") %}
+              <form id="gbNumberForm" novalidate>
+                <div class="gb-train-grid">
+                  <label>Preferred city or area code <small>optional</small><input id="gbNumberArea" maxlength="120" placeholder="e.g. Hyderabad (040)"></label>
+                  <label>Anything else? <small>optional</small><input id="gbNumberNote" maxlength="500" placeholder="e.g. a number that is easy to remember"></label>
+                </div>
+                <div class="gb-approval-err" id="gbNumberErr" role="alert"></div>
+                <div class="gb-train-actions"><button type="submit" class="gb-btn-primary" id="gbNumberBtn">Request a number</button></div>
+              </form>
+              {% endif %}
+            </section>
+            {% else %}
+            <section class="gb-train-card"><p class="gb-train-hint">Customers' number requests are in <a href="/admin/customers#numbers">Owner panel → Number requests</a>.</p></section>
+            {% endif %}
           </div>
         </div>
 
@@ -5989,16 +5943,9 @@ input[type="checkbox"] {
       </div>
       <div class="form-group">
         <label>Developer Email:</label>
-        <input type="email" id="genKeyEmail" placeholder="developer@company.com" value="dev@spassociates.com" />
+        <input type="email" id="genKeyEmail" placeholder="developer@company.com" value="{{ current_user.email if current_user else '' }}" />
       </div>
-      <div class="form-group">
-        <label>Associated Tier:</label>
-        <select id="genKeyTier">
-          <option value="Developer Starter (₹5/min)">Developer Starter (₹5/min)</option>
-          <option value="Business Growth (₹4.16/min)" selected>Business Growth (₹4.16/min)</option>
-          <option value="Scale Enterprise (₹3.75/min)">Scale Enterprise (₹3.75/min)</option>
-        </select>
-      </div>
+      <input type="hidden" id="genKeyTier" value="Standard" />
 
       <div style="display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px;">
         <button class="btn btn-outline" onclick="document.getElementById('generateKeyModal').classList.remove('open')">Cancel</button>
@@ -6249,6 +6196,7 @@ input[type="checkbox"] {
   <script src="/static/js/pipecat_call_client.js?v=2.2"></script>
   <script src="/static/js/app.js?v=5.9.2"></script>
   <script src="/static/js/geniusbot-train.js?v=1.0"></script>
+  <script src="/static/js/geniusbot-billing.js?v=1.0"></script>
   <script>
     // Initialize lead selection safely once DOMContentLoaded has finished
     document.addEventListener("DOMContentLoaded", function() {

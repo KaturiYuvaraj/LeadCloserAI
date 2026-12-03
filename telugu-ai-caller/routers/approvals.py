@@ -214,9 +214,17 @@ async def api_customer(account_id: int, _: Dict[str, Any] = Depends(require_plat
             "leads": s.query(func.count(Lead.id)).filter(Lead.account_id == a.id).scalar() or 0,
             "calls": s.query(func.count(Call.id)).filter(Call.account_id == a.id).scalar() or 0,
             "trial_today": usage.trial_summary(a.id), "history": history,
-            "profile": _profile(a.id)}}
+            "profile": _profile(a.id), "billing": _billing(a)}}
     finally:
         s.close()
+
+
+def _billing(a: Account) -> Dict[str, Any]:
+    from services import billing, phone_numbers, pricing
+    return {"rate_per_min": float(pricing.rate_for(a.id, a)),
+            "rate_override": float(a.call_rate_override) if a.call_rate_override is not None else None,
+            "standard_rate": pricing.get()["call_rate_per_min"], "numbers": phone_numbers.numbers_for(a.id),
+            "history": billing.history(a.id, limit=15), "calling_paused": bool(a.calling_paused)}
 
 
 def _profile(account_id: int) -> Dict[str, Any]:

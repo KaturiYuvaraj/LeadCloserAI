@@ -30,4 +30,7 @@ class Account(Base):
     status_changed_at: Any = Column(DateTime(timezone=True), nullable=True)
     # step 4 (2 Dec): what this company's AI employees know and say (services/business_profile.py)
     profile: Any = Column(JSON, nullable=True)
+    # steps 5-6 (3 Dec): the company's own Pause, and a per-minute price the owner set for this customer only
+    calling_paused: Any = Column(Boolean, nullable=False, default=False)
+    call_rate_override: Any = Column(Numeric(10, 2), nullable=True)
     created_at: Any = Column(DateTime(timezone=True), nullable=False, server_default=func.now())

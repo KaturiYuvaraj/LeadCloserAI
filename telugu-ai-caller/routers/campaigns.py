@@ -47,7 +47,7 @@ async def api_start_campaign(payload: Dict[str, Any], request: Request):
             dial_payload["consent_confirmed"] = True
         if "account_id" not in dial_payload:
             dial_payload["account_id"] = account_id
-        result = dialer.start_calling(dial_payload)
+        result = dialer.start_calling(dial_payload, account_id=account_id, platform=True)
         return {
             **result,
             "mode": "phone",
@@ -282,7 +282,9 @@ async def api_launch_persistent_campaign(campaign_id: int, request: Request):
                 "max_concurrency": c.max_concurrency,
                 "retry_attempts": c.retry_attempts,
             }
-            res = dialer.start_calling(dial_payload)
+            from core.auth import get_optional_user, is_platform_admin
+            res = dialer.start_calling(dial_payload, account_id=account_id,
+                                       platform=is_platform_admin(get_optional_user(request)))
             c.status = "running"
             session.commit()
             return {

@@ -107,7 +107,79 @@ def _real_name(name: Optional[str]) -> str:
     return "" if not name or name.startswith(("Manual call", "Inbound caller")) else name
 
 
+# ---------------------------------------------------------------- customer companies (step 5, 3 Dec 2026)
+# Every customer company calls through ONE extra agent in our Sarvam account, the "GeniusBot master agent".
+# Its prompt is generic; each call sends the company's details as agent variables (the agent's prompt uses
+# {{company_name}}, {{business_info}} ...). Our S P Associates agent (Shriya, SAMVAAD_APP_ID) is never used
+# for customers. .env: SAMVAAD_CUSTOMER_APP_ID, SAMVAAD_CUSTOMER_APP_VERSION.
+CUSTOMER_SETTINGS = {
+    "SAMVAAD_API_KEY": "API key", "SAMVAAD_ORG_ID": "Org ID", "SAMVAAD_WORKSPACE_ID": "Workspace ID",
+    "SAMVAAD_CUSTOMER_APP_ID": "GeniusBot master agent ID", "SAMVAAD_CUSTOMER_APP_VERSION": "master agent version",
+}
+CUSTOMER_VARIABLES = ("company_name", "agent_name", "greeting", "business_info", "call_goal", "price_list",
+                      "employee_instructions", "user_name", "language_name")
+VARIABLE_LIMITS = {"business_info": 3500, "price_list": 1500, "employee_instructions": 1500}
+
+
+def customer_missing_settings() -> List[str]:
+    missing = [label for name, label in CUSTOMER_SETTINGS.items() if not _env(name)]
+    if _env("SAMVAAD_CUSTOMER_APP_VERSION") and not _env("SAMVAAD_CUSTOMER_APP_VERSION").isdigit():
+        missing.append("master agent version as a number")
+    return missing
+
+
+def customer_ready() -> bool:
+    return not customer_missing_settings()
+
+
+def customer_variables(account_id: int, employee: Optional[Dict[str, Any]], lead_name: Optional[str],
+                       language: Optional[str]) -> Dict[str, str]:
+    """What the master agent needs to speak for this company on this call."""
+    from database import get_company_profile
+    from services import business_profile
+    profile = business_profile.get(account_id)
+    company = get_company_profile(account_id=account_id).get("agency_name") or profile.get("company_name") or ""
+    agent = business_profile.agent_name(employee)
+    greeting = str((employee or {}).get("greeting") or "").strip()
+    name = _real_name(lead_name)
+    if greeting:
+        greeting = greeting.replace("{name}", name).replace("{lead_name}", name)
+    instructions = "\n".join(x for x in (str((employee or {}).get(k) or "").strip() for k in
+                                         ("calling_objective", "system_prompt", "sales_script", "qualification_questions")) if x)
+    values = {
+        "company_name": company, "agent_name": agent, "greeting": greeting,
+        "business_info": business_profile.facts_for_ai(account_id).strip(),
+        "call_goal": profile.get("call_goal") or "", "price_list": profile.get("prices") or "",
+        "employee_instructions": instructions, "user_name": name,
+        "language_name": LANGUAGE_NAMES.get(language or (employee or {}).get("language") or "", "Telugu"),
+    }
+    return {k: str(v)[:VARIABLE_LIMITS.get(k, 600)] for k, v in values.items()}
+
+
+def build_customer_request(req: DialRequest) -> Dict[str, Any]:
+    app_config: Dict[str, Any] = {
+        "app_id": _env("SAMVAAD_CUSTOMER_APP_ID"),
+        "app_version": int(_env("SAMVAAD_CUSTOMER_APP_VERSION") or 0),
+        "connection_config": {"connection_id": req.connection_id or _env("SAMVAAD_CONNECTION_ID"),
+                              "agent_phone_number": req.caller_number},
+        "agent_variables": dict(req.agent_variables or {}),
+    }
+    language = (req.agent_variables or {}).get("language_name")
+    if language:
+        app_config["app_overrides"] = {"initial_language_name": language}
+    return {
+        "app_config": app_config,
+        "user_config": {"user_phone_number": req.to_number},
+        "webhook_config": {
+            "url": f"{public_base_url()}/api/voice/samvaad/webhook?{_callback_query(req)}",
+            "metadata": {"job_id": req.job_id, "lead_id": req.lead_id, "account_id": req.account_id},
+        },
+    }
+
+
 def build_request(req: DialRequest) -> Dict[str, Any]:
+    if req.agent_variables is not None:
+        return build_customer_request(req)
     app_config: Dict[str, Any] = {
         "app_id": _env("SAMVAAD_APP_ID"),
         "app_version": int(_env("SAMVAAD_APP_VERSION") or 0),
@@ -134,7 +206,12 @@ class SamvaadDialer(BaseDialer):
         return is_configured()
 
     async def dial(self, req: DialRequest) -> str:
-        if not is_configured():
+        if req.agent_variables is not None:
+            if not customer_ready():
+                raise DialError("Customer calling is not set up yet. Missing in .env: " + ", ".join(customer_missing_settings()))
+            if not req.caller_number or not (req.connection_id or _env("SAMVAAD_CONNECTION_ID")):
+                raise DialError("This company has no phone number or Sarvam connection yet.")
+        elif not is_configured():
             raise DialError("Sarvam Agent is not configured. Missing in .env: " + ", ".join(missing_settings()))
         url = f"{API_BASE}/orgs/{_env('SAMVAAD_ORG_ID')}/workspaces/{_env('SAMVAAD_WORKSPACE_ID')}/outbounds"
         async with httpx.AsyncClient(timeout=20) as client:
@@ -161,7 +238,7 @@ def result_to_call(payload: Dict[str, Any], lead_id: int, phone: str) -> Dict[st
                   for t in turns if isinstance(t, dict)]
     variables = payload.get("final_agent_variables") or {}
     duration = int(payload.get("duration") or 0)
-    summary = f"Sarvam Agent (Shriya) call, {duration} s. Transcript is Sarvam's English translation."
+    summary = f"AI call, {duration} s. The transcript is Sarvam's English translation."
     if isinstance(variables.get("call_summary"), str) and variables["call_summary"].strip():
         summary = f"{variables['call_summary'].strip()} ({summary})"
     if payload.get("interaction_id"):

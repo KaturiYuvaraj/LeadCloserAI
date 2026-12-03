@@ -59,23 +59,14 @@ def test_database_get_phone_numbers_helper():
 
 
 def test_crm_html_phone_numbers_table(client, auth_headers):
-    """The CRM page renders the verified Vobiz trunk and contains no fake carrier lines or Twilio/Exotel in phone table."""
+    """3 Dec: the Phone numbers page loads the company's own numbers (/api/numbers); no fixed rows, and never
+    Exotel or Twilio."""
     resp = client.get("/crm", headers=auth_headers)
     assert resp.status_code == 200
     html = resp.text
-
-    assert "crmViewPhoneNumbers" in html
-    assert "crmPhoneNumbersTableBody" in html
-    assert "7965482229" in html
-    assert "Vobiz" in html
-    assert "₹600" in html
-    assert "5 Dec" in html
-
-    # Verify that the phone numbers table does NOT contain Exotel or Twilio
-    table_start = html.find('id="crmPhoneNumbersTableBody"')
-    table_end = html.find('</table>', table_start)
-    table_snippet = html[table_start:table_end]
-
-    assert "Exotel" not in table_snippet
-    assert "Twilio" not in table_snippet
-
+    assert "crmViewPhoneNumbers" in html and 'id="gbNumbers"' in html
+    table_start = html.find('id="gbNumbers"')
+    table_snippet = html[table_start:html.find('</table>', table_start)]
+    assert "Exotel" not in table_snippet and "Twilio" not in table_snippet
+    numbers = client.get("/api/numbers", headers=auth_headers).json()["numbers"]
+    assert any("7965482229" in n["e164"] for n in numbers)  # the platform's own Vobiz number

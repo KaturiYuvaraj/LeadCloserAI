@@ -139,7 +139,7 @@ def test_connected_result_is_saved_without_follow_ups(api, shriya, monkeypatch):
     try:
         call = session.get(Call, done.call_id)
         assert call.talk_seconds == 70 and call.provider_call_sid == f"attempt-{job.id}"
-        assert "Sarvam Agent (Shriya)" in call.summary and "int-1" in call.summary
+        assert "AI call, 70 s" in call.summary and "int-1" in call.summary
         transcript = call.transcript if isinstance(call.transcript, list) else json.loads(call.transcript)
         assert transcript[0] == {"role": "assistant", "content": "Hello, this is Shriya."}
         assert "website" in call.extracted_requirements and call.outcome == "qualified" and call.summary.startswith("Wants a website.")
