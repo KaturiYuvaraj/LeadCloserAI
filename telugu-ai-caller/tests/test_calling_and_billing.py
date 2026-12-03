@@ -449,3 +449,26 @@ def test_billing_and_numbers_pages_are_real():
         assert fake not in html, fake
     panel = owner().get("/admin/customers").text
     assert 'data-section="numbers"' in panel and 'data-section="prices"' in panel
+
+
+def test_customer_dashboard_has_no_platform_or_made_up_content():
+    """Step 7 (3 Dec): leftovers customers saw on screens, pop-ups and messages."""
+    _, cust = make_company()
+    html = cust.get("/crm").text
+    for leftover in ("S P Associates Software Company", "Pitch custom web development", "vs ₹850 industry",
+                     "Custom Website & E-Commerce", "admin@spassociates.com", "Vobiz Telephony Gateway",
+                     "Inbound Receptionist &amp; Call Routing", 'id="callEngineSelect"', "TTS Voice Model"):
+        assert leftover not in html, leftover
+    assert "window.GB_IS_OWNER = false" in html
+    owner_html = owner().get("/crm").text
+    assert 'id="callEngineSelect"' in owner_html and "Vobiz Telephony Gateway" in owner_html
+    assert "window.GB_IS_OWNER = true" in owner_html
+
+
+def test_customers_run_their_own_bulk_campaign_controls():
+    acc, cust = make_company()
+    add_lead(acc)
+    assert cust.post("/api/campaign/start", json={"target": "all", "engine": "samvaad"}).status_code == 200
+    status = cust.get("/api/campaign/status").json()
+    assert status["total_leads"] >= 1 and status["logs"] == []
+    assert cust.post("/api/campaign/stop").json()["cancelled"] >= 1

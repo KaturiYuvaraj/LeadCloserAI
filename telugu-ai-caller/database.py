@@ -530,7 +530,7 @@ def create_lead(lead_data: Dict[str, Any], account_id: int = 1) -> int:
         variables = {
             "email": lead_data.get("email", ""),
             "company": lead_data.get("company", ""),
-            "service_needed": lead_data.get("service_needed", "Custom Software"),
+            "service_needed": lead_data.get("service_needed", ""),
             "budget": lead_data.get("budget", "Flexible"),
             "timeline": lead_data.get("timeline", "Immediate"),
             "status": lead_data.get("status", "NEW"),

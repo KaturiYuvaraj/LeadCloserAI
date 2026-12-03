@@ -3629,9 +3629,11 @@ input[type="checkbox"] {
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
               <span>Export</span>
             </a>
+            {% if is_platform_admin %}
             <select id="callEngineSelect" class="crm-action-pill" onchange="window.changeCallEngine(this)" aria-label="Calling engine" title="Engine for the next calls" style="font-weight:600;cursor:pointer;">
               <option value="pipecat">Our engine (Shreya)</option>
             </select>
+            {% endif %}
             <button class="crm-action-pill" id="openCallNumberBtn" onclick="window.openCallNumber()" title="Type any number and call it now" style="color:#1d4ed8;border-color:#bfdbfe;background:#eff6ff;font-weight:700;">
               <span>📞 Call a number</span>
             </button>
@@ -3710,7 +3712,7 @@ input[type="checkbox"] {
                   </div>
                   <div id="activeLeadPitchStrip" style="margin-top: 6px; font-size: 0.72rem; color: #92400e; background: #fffbeb; padding: 4px 10px; border-radius: 6px; border-left: 3px solid #f59e0b; display: flex; align-items: center; gap: 6px;">
                     <span style="font-weight: 800; flex-shrink: 0;">💡 Pitch Strategy:</span>
-                    <span id="activeLeadPitchText" style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">{% if leads and leads[0].pitch %}{{ leads[0].pitch }}{% else %}Pitch custom web development, mobile app automation, and multilingual AI voice caller.{% endif %}</span>
+                    <span id="activeLeadPitchText" style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">{% if leads and leads[0].pitch %}{{ leads[0].pitch }}{% else %}Understand their need, then agree the next step.{% endif %}</span>
                   </div>
                 </div>
               </div>
@@ -4558,13 +4560,13 @@ input[type="checkbox"] {
           <div class="crm-kpi-row" style="margin-bottom: 16px;">
             <div class="crm-kpi-card" style="border-left: 4px solid #1d4ed8;">
               <span class="crm-kpi-title">Total Calls Analyzed</span>
-              <span class="crm-kpi-val">{{ calls|length + 24 }}</span>
+              <span class="crm-kpi-val">{{ stats.total if stats else calls|length }}</span>
               <span class="crm-kpi-sub">Real-time STT & LLM transcripts</span>
             </div>
             <div class="crm-kpi-card" style="border-left: 4px solid #059669;">
               <span class="crm-kpi-title">Closed Won Deals</span>
               <span class="crm-kpi-val" id="statClosedWon">--</span>
-              <span class="crm-kpi-sub">High-Ticket Software Contracts</span>
+              <span class="crm-kpi-sub">Leads marked as won</span>
             </div>
             <div class="crm-kpi-card" style="border-left: 4px solid #1d4ed8;">
               <span class="crm-kpi-title">Pipeline Conversion Rate</span>
@@ -4572,9 +4574,9 @@ input[type="checkbox"] {
               <span class="crm-kpi-sub">Across all telecalling campaigns</span>
             </div>
             <div class="crm-kpi-card" style="border-left: 4px solid #d97706;">
-              <span class="crm-kpi-title">Cost Per Qualified Lead</span>
+              <span class="crm-kpi-title">Call cost per qualified lead</span>
               <span class="crm-kpi-val" id="statCpql">₹--</span>
-              <span class="crm-kpi-sub">vs ₹850 industry human caller</span>
+              <span class="crm-kpi-sub">Your call charges ÷ qualified leads</span>
             </div>
           </div>
 
@@ -4746,6 +4748,7 @@ input[type="checkbox"] {
         <!-- VIEW 8: INTEGRATIONS HUB                                      -->
         <!-- ============================================================= -->
         <div class="crm-view-section" id="crmViewIntegrations" style="display: none;">
+          {% if is_platform_admin %}
           <div style="margin-bottom: 20px;">
             <h2 style="font-size: 1.15rem; font-weight: 800; color: #0f172a; margin: 0;">Connected Integrations & Providers</h2>
             <span style="font-size: 0.78rem; color: #64748b;">Enterprise voice synthesizers, carrier trunks, WhatsApp messaging, and calendar integrations</span>
@@ -4829,6 +4832,15 @@ input[type="checkbox"] {
               </div>
             </div>
           </div>
+          {% else %}
+          <div class="gb-train gb-wide">
+            <div class="gb-train-head"><div><h2>Connections</h2>
+              <p>GeniusBot runs the voice AI (Sarvam) and the phone lines for you: nothing to connect or pay for separately.</p></div></div>
+            <section class="gb-train-card"><h3>Coming soon</h3>
+              <p class="gb-train-hint">Sending details on WhatsApp from your own business number, and booking meetings in your
+                Google Calendar. For now your AI employee notes these requests on the lead, and you see them in Leads &amp; Results.</p></section>
+          </div>
+          {% endif %}
         </div>
 
         <!-- ============================================================= -->
@@ -4870,7 +4882,8 @@ input[type="checkbox"] {
 
           <!-- Sandbox Dispatch Tester -->
           <div class="crm-panel-card" style="padding: 20px;">
-            <h3 style="font-size: 0.95rem; font-weight: 800; color: #0f172a; margin: 0 0 10px 0;">Live REST API Endpoint</h3>
+            <h3 style="font-size: 0.95rem; font-weight: 800; color: #0f172a; margin: 0 0 10px 0;">Calling API <span style="font-size:0.72rem;font-weight:700;color:#b45309;background:#fef3c7;border-radius:99px;padding:2px 8px;">coming soon</span></h3>
+            <p style="font-size:0.8rem;color:#64748b;margin:0 0 10px;">Placing calls from your own software through this API isn't switched on yet. Today, add leads in Leads &amp; Results and start calls from the dashboard.</p>
             <div style="background: #0f172a; color: #f8fafc; padding: 14px; border-radius: 8px; font-family: monospace; font-size: 0.8rem; overflow-x: auto;">
               <span style="color: #38bdf8;">POST</span> /api/v1/calls/dispatch<br>
               <span style="color: #94a3b8;">Authorization: Bearer &lt;YOUR_API_KEY&gt;</span><br>
@@ -4969,14 +4982,7 @@ input[type="checkbox"] {
                     <option value="kn-IN">Kannada (ಕನ್ನಡ • kn-IN)</option>
                   </select>
                 </div>
-                <div class="form-group" style="margin-bottom: 16px;">
-                  <label style="font-size: 0.78rem; font-weight: 700; color: #334155; display: block; margin-bottom: 5px;">TTS Voice Model</label>
-                  <select id="settingVoice" class="crm-select" style="width: 100%; height: 38px; border: 1px solid #cbd5e1; border-radius: 8px; padding: 0 12px; font-size: 0.85rem;">
-                    <option value="kavitha_te_conversation" selected>Kavitha (Telugu Natural Conversational)</option>
-                    <option value="pooja">Pooja (Hindi Expressive)</option>
-                    <option value="tarun">Tarun (English Professional Closer)</option>
-                  </select>
-                </div>
+                <input type="hidden" id="settingVoice" value="" />
                 <button type="submit" class="crm-btn-orange" style="padding: 9px 20px; font-size: 0.82rem; cursor: pointer;">
                   Save Profile Settings
                 </button>
@@ -5275,6 +5281,7 @@ input[type="checkbox"] {
         <!-- VIEW: INBOUND CALLS & VIRTUAL RECEPTIONIST                    -->
         <!-- ============================================================= -->
         <div class="crm-view-section" id="crmViewInbound" style="display: none;">
+          {% if is_platform_admin %}
           <div style="margin-bottom: 20px;">
             <h2 style="font-size: 1.25rem; font-weight: 800; color: #0f172a; margin: 0;">Inbound Receptionist &amp; Call Routing</h2>
             <span style="font-size: 0.78rem; color: #64748b;">Autonomous 24/7 AI receptionist answering incoming business inquiries in Telugu, Hindi &amp; English</span>
@@ -5334,6 +5341,16 @@ input[type="checkbox"] {
               </div>
             </div>
           </div>
+          {% else %}
+          <div class="gb-train gb-wide">
+            <div class="gb-train-head"><div><h2>Incoming calls</h2>
+              <p>Today your GeniusBot number is used for your AI employee's outgoing calls. Answering incoming calls on
+                your number with your AI employee is coming soon; we'll let you know when it's ready.</p></div></div>
+            <section class="gb-train-card"><h3>Until then</h3>
+              <p class="gb-train-hint">Calls to your GeniusBot number aren't answered yet. So that customers can reach you,
+                your AI employee gives your own office number when asked: add it under <a href="#" onclick="window.switchCrmView('trainEmployees'); return false;">Train Employees → Contact details</a>.</p></section>
+          </div>
+          {% endif %}
         </div>
 
         <!-- ============================================================= -->
@@ -5541,13 +5558,10 @@ input[type="checkbox"] {
         </div>
         <div class="form-group">
           <label>Service Needed *</label>
-          <select id="leadService">
-            <option value="Custom Website & E-Commerce">Custom Website & E-Commerce</option>
-            <option value="Mobile App (Android & iOS)">Mobile App (Android & iOS)</option>
-            <option value="AI Voice Caller & Chatbots">AI Voice Caller & Chatbots</option>
-            <option value="Billing Software & WhatsApp Invoicing">Billing Software & WhatsApp Invoicing</option>
-            <option value="Cloud & Business Automation">Cloud & Business Automation</option>
-          </select>
+          <input id="leadService" list="leadServiceOptions" placeholder="What are they interested in?" />
+          <datalist id="leadServiceOptions">
+            {% for item in (profile.services_offered|from_json_list if profile else []) %}<option value="{{ item }}">{% endfor %}
+          </datalist>
         </div>
         <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
           <div class="form-group">
@@ -5894,12 +5908,12 @@ input[type="checkbox"] {
 
       <div class="form-group">
         <label>Company / Organization Name:</label>
-        <input type="text" id="checkoutCompanyName" placeholder="e.g. S P Associates / Retail App Corp" value="{{ profile.company_name if profile else '' }}" />
+        <input type="text" id="checkoutCompanyName" placeholder="Your business name" value="{{ profile.company_name if profile else '' }}" />
       </div>
 
       <div class="form-group">
         <label>Billing Email Address (for invoice & API key):</label>
-        <input type="email" id="checkoutEmail" placeholder="developer@yourcompany.com" value="admin@spassociates.com" />
+        <input type="email" id="checkoutEmail" placeholder="you@yourcompany.com" value="{{ current_user.email if current_user else '' }}" />
       </div>
 
       <div class="form-group">
@@ -6193,8 +6207,9 @@ input[type="checkbox"] {
   <!-- ================================================================= -->
   <script src="/api/voice/config.js"></script>
   <script src="/static/js/call_client.js"></script>
+  <script>window.GB_IS_OWNER = {{ "true" if is_platform_admin else "false" }}; window.GB_COMPANY = {{ (profile.company_name if profile else "")|tojson }};</script>
   <script src="/static/js/pipecat_call_client.js?v=2.2"></script>
-  <script src="/static/js/app.js?v=5.9.2"></script>
+  <script src="/static/js/app.js?v=5.9.4"></script>
   <script src="/static/js/geniusbot-train.js?v=1.0"></script>
   <script src="/static/js/geniusbot-billing.js?v=1.0"></script>
   <script>

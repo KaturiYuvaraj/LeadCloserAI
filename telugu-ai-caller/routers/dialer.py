@@ -101,7 +101,7 @@ async def dialer_start(payload: Dict[str, Any], user: Dict[str, Any] = Depends(g
 
 
 REASONS = {
-    "account_not_approved": "Calling is not approved for this account yet.",
+    "account_not_approved": "Calling is not approved for this account yet. Use 'Request approval' at the top of your dashboard.",
     "opted_out": "This person asked never to be called (Do-Not-Call).",
     "invalid_number": "The phone number is not valid.",
     "no_consent": "There is no record that this person agreed to be called.",
@@ -353,9 +353,9 @@ async def dialer_stop(user: Dict[str, Any] = Depends(get_current_user)):
     return {"success": True, "cancelled": cancelled}
 
 
-def campaign_compatible_status() -> Dict[str, Any]:
-    """The dialer status in the shape the CRM campaign banner already reads."""
-    status = call_queue.status()
+def campaign_compatible_status(account_id: Optional[int] = None) -> Dict[str, Any]:
+    """The dialer status in the shape the CRM campaign banner already reads (one company's calls with account_id)."""
+    status = call_queue.status(account_id=account_id)
     counts = status["counts"]
     outcomes = status.get("outcomes", {})
     total = status["total"]

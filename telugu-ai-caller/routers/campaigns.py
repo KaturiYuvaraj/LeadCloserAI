@@ -28,11 +28,20 @@ def _dialer():
         return None
 
 
-@router.post("/api/campaign/start", dependencies=[Depends(require_platform_admin)])
+# The Bulk Campaigns screen's controls (3 Dec, step 7): the platform owner runs the shared dialer; a customer company
+# starts, watches, pauses and stops only its own calls. Before this they were owner-only, so customers' campaigns
+# couldn't start at all.
+def _who(request: Request):
+    from core.auth import get_current_user, is_platform_admin
+    user = get_current_user(request)
+    return user, is_platform_admin(user), int(user["account_id"])
+
+
+@router.post("/api/campaign/start")
 async def api_start_campaign(payload: Dict[str, Any], request: Request):
-    account_id = get_request_account_id(request) or 1
+    user, owner, account_id = _who(request)
     engine = str(payload.get("engine") or "").strip()
-    if engine:
+    if engine and owner:
         # The campaign window's engine choice: the same switch as the engine picker, set at launch
         from voice_agent import samvaad
         try:
@@ -41,64 +50,61 @@ async def api_start_campaign(payload: Dict[str, Any], request: Request):
             raise HTTPException(status_code=400, detail=str(e))
     dialer = _dialer()
     if dialer is not None:
-        # Ensure consent is passed through to the queue (default True when launched via API if not explicitly False)
-        dial_payload = dict(payload)
+        dial_payload = {k: v for k, v in dict(payload).items() if owner or k not in ("max_lines", "engine")}
         if "consent_confirmed" not in dial_payload:
             dial_payload["consent_confirmed"] = True
-        if "account_id" not in dial_payload:
-            dial_payload["account_id"] = account_id
-        result = dialer.start_calling(dial_payload, account_id=account_id, platform=True)
+        result = dialer.start_calling(dial_payload, account_id=account_id, platform=owner)
         return {
             **result,
             "mode": "phone",
-            "message": f"Calling started · {result['queued']} lead(s) queued via {result['provider']}.",
+            "message": f"Calling started · {result['queued']} lead(s) queued.",
         }
-
+    if not owner:
+        raise HTTPException(status_code=503, detail="The dialer isn't available.")
     # Fallback only when voice_agent/dialer is not installed in environment
-    lead_ids = payload.get("lead_ids")
-    delay = int(payload.get("delay_seconds", 4))
-    started = await campaign_service.start_campaign(lead_ids=lead_ids, mode="telephony", delay_seconds=delay)
+    started = await campaign_service.start_campaign(lead_ids=payload.get("lead_ids"), mode="telephony",
+                                                    delay_seconds=int(payload.get("delay_seconds", 4)))
     if not started:
         raise HTTPException(status_code=400, detail="Campaign already running or no leads found.")
     return {"success": True, "mode": "phone", "message": "Outbound calling campaign started."}
 
 
-@router.get("/api/campaign/status", dependencies=[Depends(require_platform_admin)])
-async def api_campaign_status():
+@router.get("/api/campaign/status")
+async def api_campaign_status(request: Request):
+    user, owner, account_id = _who(request)
     dialer = _dialer()
     if dialer is not None:
-        return dialer.campaign_compatible_status()
-    return campaign_service.get_status()
+        return dialer.campaign_compatible_status(account_id=None if owner else account_id)
+    return campaign_service.get_status() if owner else {"is_running": False, "total_leads": 0}
 
 
-@router.post("/api/campaign/pause", dependencies=[Depends(require_platform_admin)])
-async def api_pause_campaign():
+@router.post("/api/campaign/pause")
+async def api_pause_campaign(request: Request):
+    user, owner, account_id = _who(request)
     dialer = _dialer()
-    if dialer is not None:
+    if owner:
         dialer.call_queue.pause()
     else:
-        campaign_service.pause_campaign()
+        dialer.call_queue.set_account_paused(account_id, True)
     return {"success": True}
 
 
-@router.post("/api/campaign/resume", dependencies=[Depends(require_platform_admin)])
-async def api_resume_campaign():
+@router.post("/api/campaign/resume")
+async def api_resume_campaign(request: Request):
+    user, owner, account_id = _who(request)
     dialer = _dialer()
-    if dialer is not None:
+    if owner:
         dialer.call_queue.resume()
     else:
-        campaign_service.resume_campaign()
+        dialer.call_queue.set_account_paused(account_id, False)
     return {"success": True}
 
 
-@router.post("/api/campaign/stop", dependencies=[Depends(require_platform_admin)])
-async def api_stop_campaign():
-    dialer = _dialer()
-    if dialer is not None:
-        cancelled = dialer.call_queue.cancel_waiting()
-        return {"success": True, "cancelled": cancelled}
-    campaign_service.stop_campaign()
-    return {"success": True}
+@router.post("/api/campaign/stop")
+async def api_stop_campaign(request: Request):
+    user, owner, account_id = _who(request)
+    cancelled = _dialer().call_queue.cancel_waiting(None, None if owner else account_id)
+    return {"success": True, "cancelled": cancelled}
 
 
 # ---------------- PERSISTENT CAMPAIGN CRUD (Phase 10) ----------------

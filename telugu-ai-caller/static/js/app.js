@@ -282,7 +282,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if (activeLeadCompany) activeLeadCompany.innerText = `${lead.company || lead.name} • ${lead.service_needed || 'Software Services'}`;
     if (activeLeadAvatar) activeLeadAvatar.innerText = (lead.name || 'L').charAt(0);
     const pitchText = document.getElementById("activeLeadPitchText");
-    if (pitchText) pitchText.innerText = lead.pitch || lead.notes || "Pitch custom web development, mobile app automation, and multilingual AI voice caller.";
+    if (pitchText) pitchText.innerText = lead.pitch || lead.notes || "Understand their need, then agree the next step.";
 
     // Populate the Stored Call Summary Bar
     const leadLastSummaryText = document.getElementById("leadLastSummaryText");
@@ -485,7 +485,7 @@ document.addEventListener("DOMContentLoaded", () => {
       const name = document.getElementById("leadName")?.value.trim() || "";
       const phone = document.getElementById("leadPhone")?.value.trim() || "";
       const company = document.getElementById("leadCompany")?.value.trim() || "";
-      const service = document.getElementById("leadService")?.value || "Custom Software Development";
+      const service = document.getElementById("leadService")?.value || "";
       const budget = document.getElementById("leadBudget")?.value.trim() || "Flexible";
       const timeline = document.getElementById("leadTimeline")?.value.trim() || "Immediate";
       const lang = document.getElementById("leadLang")?.value || "te-IN";
@@ -658,6 +658,11 @@ document.addEventListener("DOMContentLoaded", () => {
     if (modal) modal.classList.add("open");
     const select = document.getElementById("campaignEngineSelect");
     if (!select) return;
+    if (!window.GB_IS_OWNER) {  // customers' campaigns always use GeniusBot's calling (3 Dec)
+      const row = select.closest(".form-group") || select.parentElement;
+      if (row) row.style.display = "none";
+      return;
+    }
     try {  // show the engines as the picker does, with the current one chosen
       const resp = await fetch("/api/dialer/engine");
       if (!resp.ok) return;
@@ -1105,7 +1110,9 @@ document.addEventListener("DOMContentLoaded", () => {
         const when = check.next_allowed_at ? istTime(check.next_allowed_at) : "the next allowed time";
         if (!confirm(`${check.message}\n\nSchedule the call for ${when}?`)) return;
         opts = { ...opts, schedule: true };
-      } else if (!confirm(`Initiate live AI outbound call to ${who} via Vobiz Carrier Line (+917965482229)?\nEngine: ${check.engine_label || "Our engine (Shreya)"}${check.engine === "samvaad" ? " · billed by Sarvam, about ₹3.50 a minute" : ""}.${warn}`)) return;
+      } else if (!confirm(window.GB_IS_OWNER
+          ? `Initiate live AI outbound call to ${who} via Vobiz Carrier Line (+917965482229)?\nEngine: ${check.engine_label || "Our engine (Shreya)"}${check.engine === "samvaad" ? " · billed by Sarvam, about ₹3.50 a minute" : ""}.${warn}`
+          : `Call ${who} now with your AI employee?\nThe call is charged from your balance per started minute, only if they answer.${warn}`)) return;
 
       const data = await post();
       if (!data) return;
@@ -1121,6 +1128,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
   // Engine picker: our engine (Shreya) or Sarvam's own agent (Shriya) places the next calls
   window.loadCallEngine = async () => {
+    if (!window.GB_IS_OWNER) return;  // the call engine and inbound hours are the platform owner's (3 Dec)
     const select = document.getElementById("callEngineSelect");
     if (!select) return;
     try {
@@ -1159,6 +1167,7 @@ document.addEventListener("DOMContentLoaded", () => {
       : `Now: incoming calls go to ${data.transfer_number}.`;
   };
   window.loadInboundHours = async () => {
+    if (!window.GB_IS_OWNER) return;  // the call engine and inbound hours are the platform owner's (3 Dec)
     try {
       const resp = await fetch("/api/inbound/hours");
       if (resp.ok) showInboundHours(await resp.json());
@@ -1275,11 +1284,12 @@ document.addEventListener("DOMContentLoaded", () => {
     const lang = langSelect ? langSelect.value : "te-IN";
     const speaker = voiceSelect ? voiceSelect.value : "kavitha_te_conversation";
 
-    let sampleText = "నమస్కారం! మేము S P Associates Software Company నుండి మాట్లాడుతున్నాము. మీ వ్యాపారం కోసం అధునాతన సాఫ్ట్‌వేర్ మరియు AI సేవల గురించి మాట్లాడొచ్చా అండి?";
+    const gbCompany = window.GB_COMPANY || "our company";
+    let sampleText = `నమస్కారం అండి! నేను ${gbCompany} నుండి మాట్లాడుతున్నాను. ఒక్క నిమిషం మాట్లాడవచ్చా అండి?`;
     if (lang === "hi-IN") {
-      sampleText = "नमस्ते सर! मैं S P Associates Software Company से बात कर रहा हूँ। क्या हम आपके बिज़नेस के लिए सॉफ़्टवेयर और AI सेवाओं के बारे में 2 मिनट बात कर सकते हैं?";
+      sampleText = `नमस्ते! मैं ${gbCompany} से बात कर रही हूँ। क्या आपसे एक मिनट बात कर सकती हूँ?`;
     } else if (lang === "en-IN") {
-      sampleText = "Hello! I am calling from S P Associates Software Company to discuss custom websites, mobile apps, and AI solutions for your business.";
+      sampleText = `Hello! This is ${gbCompany}. Is this a good time to talk for a minute?`;
     }
 
     if (testBtn) {
@@ -2165,7 +2175,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const voiceInput = document.getElementById("settingVoice");
 
     const payload = {
-      agency_name: nameInput ? nameInput.value.trim() : "S P Associates Software Company",
+      agency_name: nameInput ? nameInput.value.trim() : "",
       preferred_language: langInput ? langInput.value : "te-IN",
       tts_voice: voiceInput ? voiceInput.value : "kavitha_te_conversation"
     };
@@ -2796,7 +2806,7 @@ dispatchLeadCall();`
 
   window.executeSimulatedCheckout = async () => {
     const email = document.getElementById("checkoutEmail").value.trim() || "developer@client.com";
-    const company = document.getElementById("checkoutCompanyName").value.trim() || "S P Associates Client";
+    const company = document.getElementById("checkoutCompanyName").value.trim() || (window.GB_COMPANY || "");
     const payBtn = document.getElementById("btnPayAction");
 
     payBtn.disabled = true;
@@ -2846,7 +2856,7 @@ dispatchLeadCall();`
 
   window.executeGenerateKey = async () => {
     const name = document.getElementById("genKeyName").value.trim() || "Web App Key";
-    const email = document.getElementById("genKeyEmail").value.trim() || "dev@spassociates.com";
+    const email = document.getElementById("genKeyEmail").value.trim();
     const tier = document.getElementById("genKeyTier").value;
 
     try {
@@ -3451,32 +3461,19 @@ Please check your API keys or network connection in Settings.`);
 
     const leadName = selectedLead.name || "Customer";
     const company = selectedLead.company || "your company";
-    const service = selectedLead.service_needed || "custom software development";
+    const service = selectedLead.service_needed || "your requirement";
 
+    const gbCompany = window.GB_COMPANY || "our team";  // the signed-in company (3 Dec: these said S P Associates)
     if (sel === "brochure") {
-      txtArea.value = `???????? ${leadName} ????, This is S P Associates Software Company. As discussed, here is our software services portfolio and case studies for ${service}:
-
-?? https://spassociates.com/portfolio
-
-Let us know a good time to connect for a 10-minute live demo!`;
+      txtArea.value = `Hello ${leadName}, this is ${gbCompany}. As discussed, here are the details about ${service}. Let us know a good time to talk.`;
     } else if (sel === "demo_invite") {
-      txtArea.value = `Hello ${leadName}, thank you for your interest in S P Associates Software Company! We have reserved your technical demo for ${service}. Please join via Google Meet:
-
-?? Meeting Link: https://meet.google.com/spa-demo-live
-
-Looking forward to speaking with you!`;
+      txtArea.value = `Hello ${leadName}, thank you for your interest in ${gbCompany}! We'd like to fix a time to show you ${service}. Which day and time suit you?`;
     } else if (sel === "quote") {
-      txtArea.value = `Dear ${leadName}, here is the customized project proposal from S P Associates Software Company:
-
-? Solution: ${service}
-? Estimated Timeline: ${selectedLead.timeline || "2-4 Weeks"}
-? Pricing: ?${selectedLead.budget || "Competitive Milestones"}
-
-Shall we lock the milestone plan?`;
+      txtArea.value = `Dear ${leadName}, here is our proposal from ${gbCompany} for ${service}. Timeline: ${selectedLead.timeline || "to be confirmed"}. Please let us know if you have any questions.`;
     } else if (sel === "summary_followup") {
-      txtArea.value = `Hello ${leadName}, thank you for taking our call today regarding ${company}. We noted your requirement for ${service}. We will prepare the architecture blueprint and share it by tomorrow. Regards, S P Associates Team.`;
+      txtArea.value = `Hello ${leadName}, thank you for taking our call today. We noted your requirement for ${service} and will get back to you shortly. Regards, ${gbCompany}.`;
     } else {
-      txtArea.value = `Hello ${leadName}, sending you details from S P Associates Software Company regarding ${service}.`;
+      txtArea.value = `Hello ${leadName}, sending you details from ${gbCompany} regarding ${service}.`;
     }
   };
 
@@ -3558,7 +3555,7 @@ Message ID: ${data.message_id || 'Delivered'}`);
     const dateInput = document.getElementById("calendarDateTimeInput");
     const successBox = document.getElementById("calendarSuccessBox");
 
-    if (titleInput) titleInput.value = `S P Associates ? Software Solution Architecture Demo (${selectedLead.name})`;
+    if (titleInput) titleInput.value = `${window.GB_COMPANY || "Meeting"} · ${selectedLead.name}`;
     if (emailInput) {
       emailInput.value = selectedLead.email || `client@${(selectedLead.company || "business").toLowerCase().replace(/[^a-z0-9]/g, '')}.com`;
     }
@@ -3678,7 +3675,7 @@ Lead updated to DEMO_BOOKED.`);
       if (elConv) elConv.innerText = `${d.conversion_rate || 0}%`;
 
       const elCpql = document.getElementById("statCpql");
-      if (elCpql) elCpql.innerText = `?${d.cpql_inr || 45.0}`;
+      if (elCpql) elCpql.innerText = d.cpql_inr ? `₹${Number(d.cpql_inr).toFixed(0)}` : "–";  // 3 Dec: showed a made-up ₹45
 
       // 2. Conversion Funnel
       const funnelContainer = document.getElementById("funnelContainer");
@@ -4303,7 +4300,7 @@ Lead updated to DEMO_BOOKED.`);
       if (streamBox) {
         streamBox.innerHTML = `
           <div style="padding: 10px 14px; background: #fff; border-radius: 8px; border: 1px solid #e2e8f0; align-self: flex-start; max-width: 80%;">
-            <strong>AI Rep:</strong> నమస్కారం! నేను S P Associates నుండి మాట్లాడుతున్నాను. మీ వ్యాపారం కోసం మేము ఎలా సహాయపడగలం?
+            <strong>AI Rep:</strong> Connecting…
           </div>
         `;
       }
@@ -4421,7 +4418,7 @@ Lead updated to DEMO_BOOKED.`);
           <td style="padding: 12px 10px; font-weight: 700; color: #0f172a;">
             <span style="display: inline-flex; align-items: center; gap: 6px;">
               <span style="font-size: 0.95rem;">📞</span>
-              <span>${escapeHtml(num.phone_display || num.e164 || "+91 7965482229")}</span>
+              <span>${escapeHtml(num.phone_display || num.e164 || "")}</span>
             </span>
           </td>
           <td style="padding: 12px 10px; color: #475569; font-weight: 600;">${escapeHtml(num.provider || "Vobiz")}</td>
@@ -4440,7 +4437,7 @@ Lead updated to DEMO_BOOKED.`);
             </span>
           </td>
           <td style="padding: 12px 10px; text-align: right;">
-            <button class="crm-action-pill" onclick="window.showPhoneNumberDiagnostics('${escapeHtml(num.e164 || "+917965482229")}')" style="padding: 4px 10px; font-size: 0.74rem; border: 1px solid #e2e8f0; background: #ffffff; border-radius: 6px; cursor: pointer; color: #334155; font-weight: 600;">Diagnostics</button>
+            <button class="crm-action-pill" onclick="window.showPhoneNumberDiagnostics('${escapeHtml(num.e164 || "")}')" style="padding: 4px 10px; font-size: 0.74rem; border: 1px solid #e2e8f0; background: #ffffff; border-radius: 6px; cursor: pointer; color: #334155; font-weight: 600;">Diagnostics</button>
           </td>
         </tr>
       `).join("");
@@ -4451,7 +4448,7 @@ Lead updated to DEMO_BOOKED.`);
 
   window.showPhoneNumberDiagnostics = (number) => {
     alert(`Carrier Trunk Diagnostics:
-• Number: ${number || "+917965482229"}
+• Number: ${number || ""}
 • Carrier: Vobiz SIP Trunk
 • Status: Active & Verified
 • Channels: 10 concurrent lines
